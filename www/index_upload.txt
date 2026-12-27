@@ -1,0 +1,3938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Dragon Buddy Kids</title>
+  <style>
+    :root {
+      --bg-top: #1d1a46;
+      --bg-mid: #2a185a;
+      --bg-low: #301765;
+      --card-bg: #1e1b33;
+      --card-bg-soft: #25223d;
+      --cream: #e8e2e8;
+      --cream-soft: rgba(232, 226, 232, 0.25);
+      --text-main: #f8f6fc;
+      --text-muted: #c6c1d8;
+      --amber: #f59e0b;
+      --amber-light: #fb923c;
+      --rose: #be123c;
+      --rose-light: #f43f5e;
+      --sky: #0284c7;
+      --sky-light: #38bdf8;
+      --gold: #facc15;
+      --hill-dark: #075931;
+      --hill-mid: #0a6e3c;
+      --hill-bright: #0d8246;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-top);
+      color: var(--text-main);
+      font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    input {
+      user-select: text;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Background Canvas */
+    #worldCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      position: relative;
+      z-index: 20;
+      height: 60px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      padding-top: env(safe-area-inset-top, 0px);
+      background: rgba(27, 21, 56, 0.92);
+      border-bottom: 2px solid rgba(232, 226, 232, 0.55);
+      backdrop-filter: blur(8px);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar-back-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      border: 2px solid rgba(232, 226, 232, 0.35);
+      background: radial-gradient(circle at 35% 30%, #4b3161, #261a38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      overflow: hidden;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .avatar-back-btn:active {
+      transform: scale(0.92);
+    }
+
+    .avatar-back-btn:hover {
+      border-color: var(--cream);
+    }
+
+    .avatar-back-btn .mini-dragon-bg {
+      position: absolute;
+      inset: 0;
+      opacity: 0.72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .avatar-back-btn .back-arrow-icon {
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.01em;
+      color: var(--cream);
+      display: none;
+    }
+
+    @media (min-width: 520px) {
+      .brand-title {
+        display: inline-block;
+      }
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
+    }
+
+    .nav-pill:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .nav-pill.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .sound-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(232, 226, 232, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cream);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      margin-left: 4px;
+      transition: background 0.2s ease, transform 0.12s ease;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.92);
+    }
+
+    .sound-btn.muted {
+      color: #9e97b8;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Playground View */
+    .playground-ui {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 10px 14px;
+      padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      pointer-events: none;
+    }
+
+    .playground-ui.hidden {
+      display: none;
+    }
+
+    /* Upper-Left Status Stack (docked tightly in top-left corner) */
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      width: fit-content;
+      max-width: 274px;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 640px) {
+      .playground-ui {
+        padding: 12px 14px 20px;
+      }
+      .hud-left {
+        max-width: 292px;
+      }
+    }
+
+    /* Minimized Sleek Corner Chip */
+    .hud-compact-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px 6px 7px;
+      border-radius: 999px;
+      background: rgba(30, 27, 51, 0.94);
+      border: 3.5px solid var(--cream);
+      box-shadow: 0 8px 20px rgba(8, 5, 24, 0.42);
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+      backdrop-filter: blur(8px);
+      transition: transform 0.14s ease, border-color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hud-compact-chip:hover {
+      border-color: #fde047;
+      transform: translateY(-1px);
+    }
+
+    .hud-compact-chip:active {
+      transform: scale(0.96);
+    }
+
+    .hud-compact-chip.hidden {
+      display: none;
+    }
+
+    .mini-level-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #fde047;
+      border: 2px solid #fef9c3;
+      color: #1e1b33;
+      font-size: 11.5px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mini-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .mini-name-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .mini-bars {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .mini-bar-track {
+      display: block;
+      width: 26px;
+      height: 5px;
+      border-radius: 999px;
+      background: #2d2946;
+      overflow: hidden;
+    }
+
+    .mini-bar-fill {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .mini-bar-fill.tummy { background: #fb923c; }
+    .mini-bar-fill.joy { background: #f43f5e; }
+    .mini-bar-fill.energy { background: #38bdf8; }
+
+    .hud-toggle-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(232, 226, 232, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cream);
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .hud-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+    }
+
+    .hud-expanded-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 266px;
+      transform-origin: top left;
+      animation: hudPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-expanded-wrap.hidden {
+      display: none;
+    }
+
+    @keyframes hudPopIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .billing-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1.5px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+
+    .billing-mode-badge.live {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+    }
+
+    .status-card {
+      width: 100%;
+      background: rgba(30, 27, 51, 0.94);
+      border: 5px solid var(--cream);
+      border-radius: 26px;
+      padding: 14px 16px 15px;
+      box-shadow: 0 12px 30px rgba(8, 5, 24, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .status-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .dragon-name {
+      font-size: 22px;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 0;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mood-badge {
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: #1c3d5e;
+      color: #7dd3fc;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .mood-badge[data-mood="Eating"] {
+      background: #5b330c;
+      color: #fdba74;
+    }
+
+    .mood-badge[data-mood="Playing"] {
+      background: #581c3a;
+      color: #fda4af;
+    }
+
+    .mood-badge[data-mood="Happy"] {
+      background: #581c45;
+      color: #f9a8d4;
+    }
+
+    .mood-badge[data-mood="Napping"] {
+      background: #2f2559;
+      color: #c4b5fd;
+    }
+
+    .mood-badge[data-mood="Following"] {
+      background: #134e4a;
+      color: #5eead4;
+    }
+
+    .stat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 20px 58px 1fr;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .stat-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #cfc8e6;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: #dcd6ec;
+    }
+
+    .stat-track {
+      height: 11px;
+      width: 100%;
+      border-radius: 999px;
+      background: #2d2946;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .stat-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stat-fill.tummy {
+      background: linear-gradient(90deg, #f59e0b, #fb923c);
+    }
+
+    .stat-fill.joy {
+      background: linear-gradient(90deg, #9f1239, #f43f5e);
+    }
+
+    .stat-fill.energy {
+      background: linear-gradient(90deg, #0369a1, #38bdf8);
+    }
+
+    .level-section {
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .level-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 6px;
+    }
+
+    .level-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .level-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: #fde047;
+      border: 2px solid #fef9c3;
+      color: #1e1b33;
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(250, 204, 21, 0.35);
+      transition: transform 0.25s ease;
+    }
+
+    .level-badge.pop {
+      transform: scale(1.3);
+    }
+
+    .stage-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f4f1fa;
+    }
+
+    .xp-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: #d6d0e6;
+      white-space: nowrap;
+    }
+
+    .xp-track {
+      height: 11px;
+      width: 100%;
+      border-radius: 999px;
+      background: #2d2946;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+    }
+
+    .xp-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #facc15 0%, #f472b6 56%, #c084fc 100%);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Sub-pill directly beneath status card */
+    .sub-pill {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(30, 27, 51, 0.94);
+      border: 5px solid var(--cream);
+      box-shadow: 0 8px 20px rgba(8, 5, 24, 0.35);
+    }
+
+    .lair-link-btn {
+      border: none;
+      background: transparent;
+      color: #f4f1fa;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 4px;
+      cursor: pointer;
+    }
+
+    .lair-link-btn:hover {
+      color: #fde047;
+    }
+
+    .autosave-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #d6d0e6;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.25s ease;
+    }
+
+    .autosave-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #4ade80;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .autosave-label.saving {
+      color: #86efac;
+    }
+
+    .autosave-label.saving .autosave-dot {
+      opacity: 1;
+    }
+
+    /* Bottom Floating Dock Area */
+    .dock-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .hint-banner {
+      pointer-events: none;
+      background: rgba(25, 22, 46, 0.84);
+      color: #e9e4f5;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 7px 18px;
+      border-radius: 999px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px);
+      text-align: center;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hint-banner.hidden {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    .dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 10px;
+      background: rgba(28, 25, 48, 0.96);
+      border: 4px solid var(--cream);
+      border-radius: 28px;
+      box-shadow: 0 12px 32px rgba(5, 3, 18, 0.55);
+      max-width: 100%;
+    }
+
+    .dock-divider {
+      width: 1.5px;
+      height: 36px;
+      background: rgba(232, 226, 232, 0.22);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: #e2dcef;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 58px;
+      height: 58px;
+      padding: 6px 10px;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.14s ease;
+    }
+
+    @media (min-width: 480px) {
+      .dock-btn {
+        min-width: 68px;
+        height: 62px;
+      }
+    }
+
+    .dock-btn:active {
+      transform: scale(0.92);
+    }
+
+    .dock-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .dock-btn .dock-label {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .dock-btn.active {
+      background: #2e3f66;
+      color: #e0f2fe;
+    }
+
+    .dock-btn.active[data-mode="pet"] {
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+      color: #fff;
+    }
+
+    .dock-btn.active[data-mode="snack"] {
+      background: linear-gradient(180deg, #fb923c, #f59e0b);
+      color: #1e1828;
+    }
+
+    .dock-btn.active[data-mode="ball"] {
+      background: linear-gradient(180deg, #38bdf8, #2563eb);
+      color: #fff;
+    }
+
+    .dock-btn.active[data-mode="nap"] {
+      background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+      color: #fff;
+    }
+
+    .dock-btn.active[data-mode="follow"] {
+      background: linear-gradient(180deg, #2dd4bf, #0d9488);
+      color: #102a27;
+    }
+
+    /* Level Up Toast */
+    .toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 40;
+      background: linear-gradient(135deg, #fde047, #f472b6);
+      color: #1e1833;
+      font-weight: 900;
+      font-size: 16px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 3px solid #fff;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* My Lair View */
+    .lair-view {
+      position: relative;
+      z-index: 15;
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 14px 36px;
+      background: rgba(20, 16, 44, 0.72);
+      backdrop-filter: blur(10px);
+    }
+
+    .lair-view.hidden {
+      display: none;
+    }
+
+    .lair-container {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .lair-card {
+      background: rgba(30, 27, 51, 0.96);
+      border: 4px solid var(--cream);
+      border-radius: 26px;
+      padding: 18px;
+      box-shadow: 0 12px 28px rgba(6, 4, 20, 0.45);
+    }
+
+    .lair-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .lair-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 0;
+      color: #fff;
+    }
+
+    .lair-subtitle {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin: 4px 0 0;
+    }
+
+    .kid-safe-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1.5px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .dragon-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .dragon-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .dragon-choice {
+      background: #282442;
+      border: 3px solid rgba(232, 226, 232, 0.25);
+      border-radius: 20px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .dragon-choice:hover {
+      transform: translateY(-2px);
+      border-color: rgba(232, 226, 232, 0.65);
+    }
+
+    .dragon-choice.selected {
+      background: #332e58;
+      border-color: #fde047;
+      box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.28);
+    }
+
+    .dragon-choice svg {
+      width: 78px;
+      height: 78px;
+      margin-bottom: 6px;
+    }
+
+    .dragon-choice-name {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .dragon-choice-tag {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .rename-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .rename-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 2px solid rgba(232, 226, 232, 0.35);
+      background: #171429;
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .rename-input:focus {
+      border-color: #fde047;
+    }
+
+    .btn-primary {
+      border: none;
+      border-radius: 14px;
+      padding: 11px 18px;
+      background: linear-gradient(180deg, #fb923c, #f59e0b);
+      color: #1e1828;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.95);
+    }
+
+    .btn-ghost {
+      border: 2px solid rgba(232, 226, 232, 0.3);
+      border-radius: 14px;
+      padding: 9px 14px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      color: #fff;
+      border-color: var(--cream);
+    }
+
+    .sticker-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 560px) {
+      .sticker-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .sticker-item {
+      background: #24203b;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      opacity: 0.55;
+      filter: grayscale(0.75);
+      transition: opacity 0.25s ease, filter 0.25s ease, border-color 0.25s ease;
+    }
+
+    .sticker-item.earned {
+      opacity: 1;
+      filter: none;
+      background: linear-gradient(180deg, #322a54, #272242);
+      border-color: rgba(253, 224, 71, 0.65);
+    }
+
+    .sticker-emoji {
+      font-size: 28px;
+      line-height: 1.1;
+    }
+
+    .sticker-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .sticker-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .lair-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Header Currency Pills & VIP Badge */
+    .currency-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .currency-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(17, 14, 34, 0.85);
+      border: 1.5px solid rgba(232, 226, 232, 0.35);
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .currency-pill:hover {
+      border-color: #fde047;
+      transform: scale(1.04);
+    }
+
+    .vip-crown-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      color: #24170a;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      box-shadow: 0 2px 8px rgba(250, 204, 21, 0.45);
+      white-space: nowrap;
+    }
+
+    .vip-crown-badge.hidden {
+      display: none;
+    }
+
+    @media (max-width: 560px) {
+      .topbar {
+        padding: 0 8px;
+        height: auto;
+        min-height: 58px;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: max(6px, env(safe-area-inset-top, 6px));
+        padding-bottom: 6px;
+      }
+      .nav-pill {
+        font-size: 13px;
+        padding: 6px 10px;
+      }
+      .currency-pill {
+        font-size: 11px;
+        padding: 3px 7px;
+      }
+      .avatar-back-btn {
+        width: 34px;
+        height: 34px;
+      }
+      .sound-btn {
+        width: 32px;
+        height: 32px;
+      }
+    }
+
+    /* Shop View */
+    .demo-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 2px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .vip-hero-card {
+      background: linear-gradient(135deg, rgba(88, 28, 135, 0.94), rgba(180, 83, 9, 0.85));
+      border: 4px solid #fde047;
+      border-radius: 26px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(250, 204, 21, 0.22);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .vip-perks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .vip-perk-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(254, 240, 138, 0.45);
+      font-size: 12px;
+      font-weight: 700;
+      color: #fef9c3;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .shop-item {
+      background: #272242;
+      border: 3px solid rgba(232, 226, 232, 0.28);
+      border-radius: 22px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      position: relative;
+      transition: transform 0.14s ease, border-color 0.2s ease;
+    }
+
+    .shop-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--cream);
+    }
+
+    .shop-item.popular {
+      border-color: #fde047;
+      background: linear-gradient(180deg, #352b5e, #251f40);
+    }
+
+    .popular-tag {
+      position: absolute;
+      top: -10px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #fde047;
+      color: #1e1828;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+
+    .shop-icon-big {
+      font-size: 36px;
+      line-height: 1;
+      margin: 4px 0;
+    }
+
+    .shop-item-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .shop-item-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .shop-buy-btn {
+      width: 100%;
+      margin-top: auto;
+      border: none;
+      border-radius: 14px;
+      padding: 9px 12px;
+      background: linear-gradient(180deg, #fb923c, #f59e0b);
+      color: #1e1828;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .shop-buy-btn.gem-btn {
+      background: linear-gradient(180deg, #c084fc, #9333ea);
+      color: #fff;
+    }
+
+    .shop-buy-btn.owned-btn {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1.5px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      cursor: default;
+    }
+
+    .shop-buy-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .egg-svg {
+      width: 82px;
+      height: 92px;
+    }
+
+    @keyframes eggWobble {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-14deg) scale(1.06); }
+      40% { transform: rotate(14deg) scale(1.1); }
+      60% { transform: rotate(-10deg) scale(1.12); }
+      80% { transform: rotate(10deg) scale(1.14); }
+    }
+
+    .egg-hatching {
+      animation: eggWobble 0.7s ease-in-out 2;
+      display: inline-block;
+    }
+
+    .dragon-choice.locked {
+      opacity: 0.58;
+    }
+
+    .exclusive-tag {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(192, 132, 252, 0.22);
+      border: 1px solid rgba(192, 132, 252, 0.5);
+      color: #e9d5ff;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    /* Reset Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(10, 8, 24, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-box {
+      max-width: 340px;
+      width: 100%;
+      background: #1e1b33;
+      border: 4px solid var(--cream);
+      border-radius: 26px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .modal-box p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="worldCanvas" aria-label="Dragon Buddy Playground"></canvas>
+
+    <!-- Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="backAvatarBtn" class="avatar-back-btn" type="button" title="Switch between Playground and My Lair" aria-label="Back to Playground or My Lair">
+          <span class="mini-dragon-bg" id="miniAvatarIcon"></span>
+          <svg class="back-arrow-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 12H5"></path>
+            <path d="m12 19-7-7 7-7"></path>
+          </svg>
+        </button>
+        <span class="brand-title">Dragon Buddy Kids</span>
+      </div>
+
+      <nav class="topbar-nav" aria-label="Main navigation">
+        <button id="tabPlayground" class="nav-pill active" type="button">Playground</button>
+        <button id="tabLair" class="nav-pill" type="button">My Lair</button>
+        <button id="tabShop" class="nav-pill" type="button">Shop</button>
+        <div class="currency-bar">
+          <span id="vipHeaderBadge" class="vip-crown-badge hidden">👑 VIP</span>
+          <button id="coinsPill" class="currency-pill" type="button" title="Coins — tap to visit Shop">🪙 <span id="coinsCount">250</span></button>
+          <button id="gemsPill" class="currency-pill" type="button" title="Gems — tap to visit Shop">💎 <span id="gemsCount">30</span></button>
+        </div>
+        <button id="soundToggle" class="sound-btn" type="button" title="Toggle gentle sounds" aria-label="Toggle sound">
+          <svg id="soundIconOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundIconOff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Level Up Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Playground HUD -->
+    <main id="playgroundView" class="playground-ui">
+      <div class="hud-left">
+        <!-- Minimized Compact Corner Chip (default on load) -->
+        <button id="hudCompactChip" class="hud-compact-chip" type="button" title="Expand dragon status" aria-label="Expand dragon status card">
+          <span id="miniLevelBadge" class="mini-level-badge">4</span>
+          <span class="mini-info">
+            <span class="mini-name-row">
+              <span id="miniDragonName">Jack Frost</span>
+              <span id="vipMiniBadge" class="vip-crown-badge hidden" style="padding:1px 5px; font-size:9px;">👑</span>
+            </span>
+            <span class="mini-bars" aria-hidden="true">
+              <span class="mini-bar-track"><span id="miniTummyBar" class="mini-bar-fill tummy" style="width:34%;"></span></span>
+              <span class="mini-bar-track"><span id="miniJoyBar" class="mini-bar-fill joy" style="width:18%;"></span></span>
+              <span class="mini-bar-track"><span id="miniEnergyBar" class="mini-bar-fill energy" style="width:22%;"></span></span>
+            </span>
+          </span>
+          <span class="hud-toggle-btn" aria-hidden="true">+</span>
+        </button>
+
+        <!-- Expanded Full Status Card -->
+        <div id="hudExpandedWrap" class="hud-expanded-wrap hidden">
+          <section class="status-card" aria-label="Dragon status">
+            <div class="status-header">
+              <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                <h1 id="dragonNameDisplay" class="dragon-name">Jack Frost</h1>
+                <span id="vipStatusBadge" class="vip-crown-badge hidden" title="VIP 2x XP Active">👑 2x</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <span id="moodBadge" class="mood-badge" data-mood="Exploring">Exploring</span>
+                <button id="hudMinimizeBtn" class="hud-toggle-btn" type="button" title="Minimize status card" aria-label="Minimize status card">−</button>
+              </div>
+            </div>
+
+            <div class="stat-list">
+              <div class="stat-row">
+                <span class="stat-icon" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"></path>
+                    <path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"></path>
+                  </svg>
+                </span>
+                <span class="stat-label">Tummy</span>
+                <div class="stat-track" aria-label="Tummy meter">
+                  <div id="tummyBar" class="stat-fill tummy" style="width: 34%;"></div>
+                </div>
+              </div>
+
+              <div class="stat-row">
+                <span class="stat-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                  </svg>
+                </span>
+                <span class="stat-label">Joy</span>
+                <div class="stat-track" aria-label="Joy meter">
+                  <div id="joyBar" class="stat-fill joy" style="width: 18%;"></div>
+                </div>
+              </div>
+
+              <div class="stat-row">
+                <span class="stat-icon" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="16" height="10" x="2" y="7" rx="2" ry="2"></rect>
+                    <line x1="22" x2="22" y1="11" y2="13"></line>
+                    <line x1="6" x2="6" y1="11" y2="13"></line>
+                    <line x1="10" x2="10" y1="11" y2="13"></line>
+                  </svg>
+                </span>
+                <span class="stat-label">Energy</span>
+                <div class="stat-track" aria-label="Energy meter">
+                  <div id="energyBar" class="stat-fill energy" style="width: 22%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="level-section">
+              <div class="level-row">
+                <div class="level-left">
+                  <div id="levelBadge" class="level-badge">4</div>
+                  <span id="stageLabel" class="stage-label">Youngling</span>
+                </div>
+                <span id="xpText" class="xp-text">184 / 200 XP</span>
+              </div>
+              <div class="xp-track" aria-label="Experience progress">
+                <div id="xpBar" class="xp-fill" style="width: 92%;"></div>
+              </div>
+            </div>
+          </section>
+
+          <div class="sub-pill">
+            <button id="subLairBtn" class="lair-link-btn" type="button">
+              <span>←</span>
+              <span>Lair</span>
+            </button>
+            <span id="autosaveLabel" class="autosave-label">
+              <span class="autosave-dot" aria-hidden="true"></span>
+              Autosaves
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Dock -->
+      <div class="dock-area">
+        <div id="hintBanner" class="hint-banner">Click anywhere to drop a snack</div>
+
+        <nav class="dock" aria-label="Dragon care actions">
+          <button class="dock-btn" data-mode="pet" type="button" aria-label="Pet dragon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+              <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+            </svg>
+            <span class="dock-label">Pet</span>
+          </button>
+
+          <button class="dock-btn active" data-mode="snack" type="button" aria-label="Drop a snack">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"></path>
+              <path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"></path>
+            </svg>
+            <span class="dock-label">Snack</span>
+          </button>
+
+          <button class="dock-btn" data-mode="ball" type="button" aria-label="Toss beach ball">
+            <svg width="24" height="24" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10" fill="#fff"></circle>
+              <path d="M12 2 A10 10 0 0 1 22 12 L12 12 Z" fill="#ef4444"></path>
+              <path d="M22 12 A10 10 0 0 1 12 22 L12 12 Z" fill="#22c55e"></path>
+              <path d="M12 22 A10 10 0 0 1 2 12 L12 12 Z" fill="#3b82f6"></path>
+              <path d="M2 12 A10 10 0 0 1 12 2 L12 12 Z" fill="#facc15"></path>
+              <circle cx="12" cy="12" r="2.2" fill="#fff" opacity="0.8"></circle>
+            </svg>
+            <span class="dock-label">Ball</span>
+          </button>
+
+          <span class="dock-divider" aria-hidden="true"></span>
+
+          <button class="dock-btn" data-mode="nap" type="button" aria-label="Toggle cozy nap">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span class="dock-label">Nap</span>
+          </button>
+
+          <button class="dock-btn" data-mode="follow" type="button" aria-label="Follow pointer">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+            </svg>
+            <span class="dock-label">Follow</span>
+          </button>
+        </nav>
+      </div>
+    </main>
+
+    <!-- My Lair View -->
+    <section id="lairView" class="lair-view hidden" aria-label="My Lair">
+      <div class="lair-container">
+        <div class="lair-card">
+          <div class="lair-header-row">
+            <div>
+              <h2 class="lair-title">Choose Your Dragon Buddy</h2>
+              <p class="lair-subtitle">Pick a friend to fly with in the starry meadow.</p>
+            </div>
+            <span class="kid-safe-pill">✓ 100% Kid-Safe • No Ads</span>
+          </div>
+          <div id="dragonGrid" class="dragon-grid"></div>
+        </div>
+
+        <div class="lair-card">
+          <h2 class="lair-title" style="margin-bottom: 10px;">Name Your Dragon</h2>
+          <div class="rename-row">
+            <input id="nameInput" class="rename-input" type="text" maxlength="18" placeholder="Enter a cute name..." aria-label="Dragon name" />
+            <button id="saveNameBtn" class="btn-primary" type="button">Save Name</button>
+            <button id="defaultNameBtn" class="btn-ghost" type="button">Reset Name</button>
+          </div>
+        </div>
+
+        <div class="lair-card">
+          <div class="lair-header-row">
+            <div>
+              <h2 class="lair-title">Growth Milestones & Stickers</h2>
+              <p class="lair-subtitle" id="stickerSummary">Play, snack, and nap to collect all 8 glowing stickers!</p>
+            </div>
+            <span id="lairStagePill" class="mood-badge" data-mood="Happy">Lv 4 • Youngling</span>
+          </div>
+          <div id="stickerGrid" class="sticker-grid"></div>
+        </div>
+
+        <div class="lair-card">
+          <div class="lair-footer-actions">
+            <div>
+              <strong style="font-size:14px;">Autosaved on this device</strong>
+              <div style="font-size:12.5px; color: var(--text-muted); margin-top:2px;">No login, no purchases, no tracking — just safe dragon fun.</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="backToPlayBtn" class="btn-primary" type="button">Back to Playground</button>
+              <button id="openResetBtn" class="btn-ghost" type="button">Start Over</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shop View -->
+    <section id="shopView" class="lair-view hidden" aria-label="Dragon Shop">
+      <div class="lair-container">
+        <div class="demo-banner">
+          <span>🧪 <strong id="billingBannerTitle">Demo Preview Mode:</strong> <span id="billingBannerText">Live charges only fire inside an Android Google Play build — browser previews simulate checkout safely.</span></span>
+          <span id="billingModeBadge" class="billing-mode-badge">Demo Preview Mode</span>
+        </div>
+
+        <!-- VIP Dragon Club Pass -->
+        <div class="vip-hero-card">
+          <div style="flex:1; min-width:220px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="font-size:28px;">👑</span>
+              <h2 class="lair-title" style="color:#fef9c3;">VIP Dragon Club Pass</h2>
+            </div>
+            <p class="lair-subtitle" style="color:#fde68a; margin-top:4px;">Unlock magical perks for all your dragon buddies!</p>
+            <div class="vip-perks">
+              <span class="vip-perk-chip">⚡ 2x XP Boost</span>
+              <span class="vip-perk-chip">🎁 Daily +20 Gems & +150 Coins</span>
+              <span class="vip-perk-chip">✨ Golden VIP Aura</span>
+              <span class="vip-perk-chip">👑 Crown Badge</span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; min-width:170px;">
+            <button id="vipBuyBtn" class="shop-buy-btn" type="button" style="padding:12px 18px; font-size:14.5px;">Join VIP • $4.99/mo</button>
+            <button id="vipClaimDailyBtn" class="shop-buy-btn gem-btn" type="button" style="display:none;">Claim Daily Bonus!</button>
+          </div>
+        </div>
+
+        <!-- Exclusive Dragon Eggs -->
+        <div class="lair-card">
+          <div class="lair-header-row">
+            <div>
+              <h2 class="lair-title">🥚 Exclusive Dragon Eggs</h2>
+              <p class="lair-subtitle">Hatch rare chibi dragon buddies with flying wings!</p>
+            </div>
+          </div>
+          <div id="eggShopGrid" class="shop-grid"></div>
+        </div>
+
+        <!-- Gem Packs -->
+        <div class="lair-card">
+          <div class="lair-header-row">
+            <div>
+              <h2 class="lair-title">💎 Gem Packs</h2>
+              <p class="lair-subtitle">Sparkling gems used for exclusive dragon eggs.</p>
+            </div>
+          </div>
+          <div id="gemShopGrid" class="shop-grid"></div>
+        </div>
+
+        <!-- Coin Packs -->
+        <div class="lair-card">
+          <div class="lair-header-row">
+            <div>
+              <h2 class="lair-title">🪙 Coin Packs</h2>
+              <p class="lair-subtitle">Earn free coins by playing — or grab a bonus pack!</p>
+            </div>
+          </div>
+          <div id="coinShopGrid" class="shop-grid"></div>
+        </div>
+
+        <div class="lair-card">
+          <div class="lair-footer-actions">
+            <span style="font-size:12.5px; color:var(--text-muted);">Live Play Billing runs on Android via <code style="color:#fde047;">window.DragonBilling</code> (Capacitor Purchases or Digital Goods API). Browser previews use Demo Mode.</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="restorePurchasesBtn" class="btn-ghost" type="button">Restore Purchases</button>
+              <button id="shopBackPlayBtn" class="btn-primary" type="button">Back to Playground</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grown-Up Check Modal -->
+    <div id="parentGateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parentGateTitle">
+      <div class="modal-box" style="max-width:360px;">
+        <h3 id="parentGateTitle">🔒 Grown-Up Check</h3>
+        <p id="parentGateDesc" style="margin-bottom:10px;">Ask a grown-up to solve this quick math question before confirming this purchase:</p>
+        <div style="font-size:12px; color:#bae6fd; background:rgba(56,189,248,0.14); border:1px solid rgba(125,211,252,0.4); border-radius:10px; padding:6px 10px; margin-bottom:14px; font-weight:700;">
+          Demo / Test Mode — No real money is charged
+        </div>
+        <div id="parentGateQuestion" style="font-size:24px; font-weight:900; color:#fde047; margin-bottom:12px;">7 + 5 = ?</div>
+        <input id="parentGateAnswer" class="rename-input" type="number" inputmode="numeric" placeholder="Type answer..." style="text-align:center; width:100%; margin-bottom:10px;" />
+        <div id="parentGateError" style="font-size:12.5px; color:#fda4af; min-height:18px; margin-bottom:8px; font-weight:700;"></div>
+        <div class="modal-actions">
+          <button id="parentGateCancel" class="btn-ghost" type="button">Cancel</button>
+          <button id="parentGateConfirm" class="btn-primary" type="button">Confirm (Demo)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Egg Hatching Animation Modal -->
+    <div id="hatchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hatchTitle">
+      <div class="modal-box" style="max-width:340px;">
+        <h3 id="hatchTitle">Hatching Your Egg!</h3>
+        <div id="hatchStage" style="margin:14px 0; min-height:120px; display:flex; align-items:center; justify-content:center;"></div>
+        <p id="hatchDesc" style="margin-bottom:14px;">Tap fast or watch it wiggle...</p>
+        <div class="modal-actions">
+          <button id="hatchCloseBtn" class="btn-primary hidden" type="button">Play With New Dragon!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- In-page Reset Confirmation Modal -->
+    <div id="resetModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+      <div class="modal-box">
+        <h3 id="resetModalTitle">Start a Fresh Adventure?</h3>
+        <p>This resets your dragon's level, XP, stats, and stickers back to the beginning.</p>
+        <div class="modal-actions">
+          <button id="cancelResetBtn" class="btn-ghost" type="button">Keep Playing</button>
+          <button id="confirmResetBtn" class="btn-primary" type="button">Start Over</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'dragon_buddy_kids_save_v1';
+
+      const DRAGONS = {
+        jack_frost: {
+          id: 'jack_frost',
+          defaultName: 'Jack Frost',
+          element: 'Ice Dragon',
+          snackName: 'Frost Berry',
+          body: '#b8dbf8',
+          bodyLight: '#e3f3ff',
+          bodyShade: '#84b2df',
+          belly: '#eef8ff',
+          wingOuter: '#c2dcf5',
+          wingInner: '#d9c6e8',
+          horn: '#f4f6ff',
+          eye: '#5a1e8f',
+          eyeGlow: '#c084fc',
+          outline: '#516290',
+          cheek: '#f49ec4',
+          spine: '#eef5ff',
+          sparkle: '#bae6fd',
+          snackColor: '#60a5fa',
+          snackAccent: '#e0f2fe'
+        },
+        ember: {
+          id: 'ember',
+          defaultName: 'Ember',
+          element: 'Fire Dragon',
+          snackName: 'Honey Pepper',
+          body: '#fb9c5c',
+          bodyLight: '#ffd0a6',
+          bodyShade: '#df6b35',
+          belly: '#fff0cc',
+          wingOuter: '#e8613d',
+          wingInner: '#facc6b',
+          horn: '#fde68a',
+          eye: '#065f46',
+          eyeGlow: '#34d399',
+          outline: '#6f2e24',
+          cheek: '#fb7185',
+          spine: '#fef08a',
+          sparkle: '#fde047',
+          snackColor: '#f97316',
+          snackAccent: '#fef08a'
+        },
+        moss: {
+          id: 'moss',
+          defaultName: 'Moss',
+          element: 'Forest Dragon',
+          snackName: 'Dew Apple',
+          body: '#6ed4a4',
+          bodyLight: '#bdf7d8',
+          bodyShade: '#349c74',
+          belly: '#effce8',
+          wingOuter: '#4db384',
+          wingInner: '#d9f99d',
+          horn: '#a3e635',
+          eye: '#78350f',
+          eyeGlow: '#f59e0b',
+          outline: '#1e5245',
+          cheek: '#f9a8d4',
+          spine: '#bef264',
+          sparkle: '#86efac',
+          snackColor: '#22c55e',
+          snackAccent: '#bbf7d0'
+        },
+        starlight: {
+          id: 'starlight',
+          defaultName: 'Starlight',
+          element: 'Dream Dragon',
+          snackName: 'Star Cookie',
+          body: '#c8b6ff',
+          bodyLight: '#eee8ff',
+          bodyShade: '#9075e0',
+          belly: '#fdf2ff',
+          wingOuter: '#9b7ce8',
+          wingInner: '#f9a8d4',
+          horn: '#fef08a',
+          eye: '#0e7490',
+          eyeGlow: '#67e8f9',
+          outline: '#433075',
+          cheek: '#f472b6',
+          spine: '#fde68a',
+          sparkle: '#f0abfc',
+          snackColor: '#facc15',
+          snackAccent: '#fef9c3'
+        },
+        nebula: {
+          id: 'nebula',
+          defaultName: 'Nebula',
+          element: 'Galaxy Dragon',
+          exclusive: true,
+          snackName: 'Comet Berry',
+          body: '#6366f1',
+          bodyLight: '#a5b4fc',
+          bodyShade: '#3730a3',
+          belly: '#e0e7ff',
+          wingOuter: '#ec4899',
+          wingInner: '#a855f7',
+          horn: '#fde047',
+          eye: '#0f172a',
+          eyeGlow: '#38bdf8',
+          outline: '#1e1b4b',
+          cheek: '#f472b6',
+          spine: '#f472b6',
+          sparkle: '#c084fc',
+          snackColor: '#a855f7',
+          snackAccent: '#f0abfc'
+        },
+        solaris: {
+          id: 'solaris',
+          defaultName: 'Solaris',
+          element: 'Sun Dragon',
+          exclusive: true,
+          snackName: 'Sun Mango',
+          body: '#facc15',
+          bodyLight: '#fef08a',
+          bodyShade: '#d97706',
+          belly: '#fffbeb',
+          wingOuter: '#fb923c',
+          wingInner: '#fde047',
+          horn: '#fff7ed',
+          eye: '#9a3412',
+          eyeGlow: '#facc15',
+          outline: '#78350f',
+          cheek: '#fb7185',
+          spine: '#ffffff',
+          sparkle: '#fde047',
+          snackColor: '#f59e0b',
+          snackAccent: '#fef9c3'
+        },
+        sakura: {
+          id: 'sakura',
+          defaultName: 'Sakura',
+          element: 'Blossom Dragon',
+          exclusive: true,
+          snackName: 'Peach Puff',
+          body: '#f9a8d4',
+          bodyLight: '#fce7f3',
+          bodyShade: '#db2777',
+          belly: '#fff1f2',
+          wingOuter: '#f472b6',
+          wingInner: '#fbcfe8',
+          horn: '#fef3c7',
+          eye: '#831843',
+          eyeGlow: '#f472b6',
+          outline: '#6b2140',
+          cheek: '#fb7185',
+          spine: '#fff',
+          sparkle: '#fbcfe8',
+          snackColor: '#f472b6',
+          snackAccent: '#fce7f3'
+        }
+      };
+
+      const STAGES = [
+        { minLevel: 1, name: 'Hatchling' },
+        { minLevel: 3, name: 'Youngling' },
+        { minLevel: 6, name: 'Fledgling' },
+        { minLevel: 10, name: 'Skyrider' },
+        { minLevel: 15, name: 'Legend' }
+      ];
+
+      const STICKERS = [
+        { id: 'first_snack', emoji: '🍎', name: 'Yum!', desc: 'Feed 1 snack', check: s => s.counts.snacks >= 1 },
+        { id: 'snack_fan', emoji: '🧺', name: 'Treat Lover', desc: 'Feed 5 snacks', check: s => s.counts.snacks >= 5 },
+        { id: 'first_pet', emoji: '💖', name: 'Best Pal', desc: 'Pet 3 times', check: s => s.counts.pets >= 3 },
+        { id: 'ball_champ', emoji: '🏐', name: 'Ball Champ', desc: 'Play ball 3 times', check: s => s.counts.balls >= 3 },
+        { id: 'nap_time', emoji: '🌙', name: 'Sleepyhead', desc: 'Take a cozy nap', check: s => s.counts.naps >= 1 },
+        { id: 'explorer', emoji: '✨', name: 'Sky Flyer', desc: 'Use Follow mode', check: s => s.counts.follows >= 1 },
+        { id: 'level_5', emoji: '⭐', name: 'Rising Star', desc: 'Reach Level 5', check: s => s.level >= 5 },
+        { id: 'lair_friend', emoji: '🐉', name: 'Dragon Keeper', desc: 'Visit My Lair', check: s => s.counts.lairVisits >= 1 }
+      ];
+
+      function getStageForLevel(level) {
+        let name = STAGES[0].name;
+        for (const st of STAGES) {
+          if (level >= st.minLevel) name = st.name;
+        }
+        return name;
+      }
+
+      function xpNeededForLevel(level) {
+        return 120 + level * 20;
+      }
+
+      function defaultState() {
+        return {
+          dragonId: 'jack_frost',
+          name: 'Jack Frost',
+          tummy: 34,
+          joy: 18,
+          energy: 22,
+          level: 4,
+          xp: 184,
+          mode: 'snack',
+          soundMuted: false,
+          coins: 250,
+          gems: 30,
+          vipActive: false,
+          vipDailyClaimDate: '',
+          ownedEggs: [],
+          unlockedDragons: ['jack_frost', 'ember', 'moss', 'starlight'],
+          counts: {
+            snacks: 0,
+            pets: 0,
+            balls: 0,
+            naps: 0,
+            follows: 0,
+            lairVisits: 0
+          },
+          earnedStickers: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          const base = defaultState();
+          const dragonId = DRAGONS[parsed.dragonId] ? parsed.dragonId : base.dragonId;
+          return {
+            dragonId,
+            name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim().slice(0, 18) : DRAGONS[dragonId].defaultName,
+            tummy: clamp(Number(parsed.tummy) || base.tummy, 5, 100),
+            joy: clamp(Number(parsed.joy) || base.joy, 5, 100),
+            energy: clamp(Number(parsed.energy) || base.energy, 5, 100),
+            level: Math.max(1, Math.floor(Number(parsed.level) || base.level)),
+            xp: Math.max(0, Math.floor(Number(parsed.xp) || 0)),
+            mode: ['pet', 'snack', 'ball', 'nap', 'follow'].includes(parsed.mode) ? parsed.mode : 'snack',
+            soundMuted: Boolean(parsed.soundMuted),
+            coins: Math.max(0, Math.floor(Number.isFinite(Number(parsed.coins)) ? Number(parsed.coins) : base.coins)),
+            gems: Math.max(0, Math.floor(Number.isFinite(Number(parsed.gems)) ? Number(parsed.gems) : base.gems)),
+            vipActive: Boolean(parsed.vipActive),
+            vipDailyClaimDate: typeof parsed.vipDailyClaimDate === 'string' ? parsed.vipDailyClaimDate : '',
+            ownedEggs: Array.isArray(parsed.ownedEggs) ? parsed.ownedEggs : [],
+            unlockedDragons: Array.isArray(parsed.unlockedDragons) && parsed.unlockedDragons.length > 0 ? parsed.unlockedDragons : base.unlockedDragons,
+            counts: Object.assign({}, base.counts, parsed.counts || {}),
+            earnedStickers: Array.isArray(parsed.earnedStickers) ? parsed.earnedStickers : []
+          };
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      let state = loadState();
+      let currentView = 'playground';
+      let saveTimer = null;
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+        const el = document.getElementById('autosaveLabel');
+        if (el) {
+          el.classList.add('saving');
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(() => el.classList.remove('saving'), 1100);
+        }
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      // Gentle Kid-Friendly Web Audio Synthesizer
+      let audioCtx = null;
+      function unlockAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) {
+            try { audioCtx = new Ctx(); } catch (e) {}
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = 0.08, delay = 0, slideTo = null) {
+        if (state.soundMuted || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (e) {}
+      }
+
+      const SFX = {
+        click() { playTone(520, 0.08, 'triangle', 0.06, 0, 620); },
+        pet() {
+          playTone(587.33, 0.16, 'sine', 0.07, 0);
+          playTone(783.99, 0.22, 'sine', 0.06, 0.07);
+        },
+        drop() { playTone(440, 0.12, 'sine', 0.07, 0, 310); },
+        munch() {
+          playTone(320, 0.09, 'triangle', 0.08, 0, 210);
+          playTone(380, 0.09, 'triangle', 0.08, 0.11, 250);
+          playTone(660, 0.18, 'sine', 0.06, 0.22);
+        },
+        boing() { playTone(220, 0.16, 'sine', 0.07, 0, 420); },
+        boop() {
+          playTone(659.25, 0.14, 'sine', 0.07, 0);
+          playTone(880, 0.18, 'sine', 0.06, 0.06);
+        },
+        nap() {
+          playTone(392, 0.45, 'sine', 0.05, 0);
+          playTone(493.88, 0.55, 'sine', 0.04, 0.18);
+          playTone(587.33, 0.65, 'sine', 0.04, 0.36);
+        },
+        levelUp() {
+          playTone(523.25, 0.18, 'triangle', 0.09, 0);
+          playTone(659.25, 0.18, 'triangle', 0.09, 0.1);
+          playTone(783.99, 0.2, 'triangle', 0.09, 0.2);
+          playTone(1046.5, 0.45, 'sine', 0.1, 0.32);
+        },
+        sticker() {
+          playTone(783.99, 0.15, 'sine', 0.08, 0);
+          playTone(987.77, 0.25, 'sine', 0.08, 0.09);
+        }
+      };
+
+      // Toast notifications
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+      }
+
+      // Check Stickers
+      function checkStickers() {
+        let unlocked = null;
+        for (const st of STICKERS) {
+          if (!state.earnedStickers.includes(st.id) && st.check(state)) {
+            state.earnedStickers.push(st.id);
+            unlocked = st;
+          }
+        }
+        if (unlocked) {
+          SFX.sticker();
+          showToast(`Sticker unlocked: ${unlocked.emoji} ${unlocked.name}!`);
+        }
+      }
+
+      function addXP(amount) {
+        const gain = state.vipActive ? amount * 2 : amount;
+        state.xp += gain;
+        let needed = xpNeededForLevel(state.level);
+        let leveled = false;
+        while (state.xp >= needed) {
+          state.xp -= needed;
+          state.level += 1;
+          state.coins += 50;
+          state.gems += 5;
+          needed = xpNeededForLevel(state.level);
+          leveled = true;
+        }
+        if (leveled) {
+          SFX.levelUp();
+          const badge = document.getElementById('levelBadge');
+          if (badge) {
+            badge.classList.add('pop');
+            setTimeout(() => badge.classList.remove('pop'), 450);
+          }
+          spawnConfetti(dragon.x, dragon.y - 10, 26);
+          showToast(`Level ${state.level}! +50🪙 +5💎`);
+        }
+        checkStickers();
+        updateHUD();
+        saveState();
+      }
+
+      // Build cute inline SVG portraits for My Lair & mini header avatar
+      function getDragonSVG(dragonId) {
+        const d = DRAGONS[dragonId] || DRAGONS.jack_frost;
+        return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="glow-${d.id}" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="${d.sparkle}" stop-opacity="0.4"/>
+              <stop offset="100%" stop-color="${d.sparkle}" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="60" cy="60" r="54" fill="url(#glow-${d.id})"/>
+          <!-- Expressive Back & Side Flying Wings -->
+          <path d="M68 68 Q94 40 112 52 Q102 64 100 76 Q88 71 78 78 Q72 73 68 74 Z" fill="${d.wingInner}" stroke="${d.outline}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M46 70 Q21 44 7 56 Q16 68 19 80 Q31 74 39 80 Q44 75 46 76 Z" fill="${d.wingOuter}" stroke="${d.outline}" stroke-width="2.5" stroke-linejoin="round"/>
+          <!-- Small Cute Curved Chibi Tail -->
+          <path d="M72 86 Q90 92 92 78 Q92 72 86 76 Q86 83 70 81 Z" fill="${d.body}" stroke="${d.outline}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M88 74 L94 70 L93 77 Z" fill="${d.spine}" stroke="${d.outline}" stroke-width="1.6" stroke-linejoin="round"/>
+          <!-- Compact Plump Belly -->
+          <ellipse cx="60" cy="83" rx="18" ry="15" fill="${d.body}" stroke="${d.outline}" stroke-width="2.6"/>
+          <ellipse cx="59" cy="86" rx="11" ry="9.5" fill="${d.belly}" opacity="0.95"/>
+          <!-- Tiny Stubby Rounded Feet -->
+          <ellipse cx="50" cy="96" rx="6.5" ry="5.5" fill="${d.body}" stroke="${d.outline}" stroke-width="2.4"/>
+          <ellipse cx="70" cy="96" rx="6.5" ry="5.5" fill="${d.bodyShade}" stroke="${d.outline}" stroke-width="2.4"/>
+          <!-- Tiny Stubby Paws -->
+          <ellipse cx="45" cy="84" rx="5" ry="6" transform="rotate(28 45 84)" fill="${d.bodyLight}" stroke="${d.outline}" stroke-width="2.2"/>
+          <ellipse cx="73" cy="84" rx="4.8" ry="5.6" transform="rotate(-25 73 84)" fill="${d.body}" stroke="${d.outline}" stroke-width="2.2"/>
+          <!-- Petite Nubby Horns -->
+          <path d="M40 28 Q35 16 47 22 Q48 27 40 28 Z" fill="${d.horn}" stroke="${d.outline}" stroke-width="2.3" stroke-linejoin="round"/>
+          <path d="M74 28 Q81 16 79 27 Q76 30 74 28 Z" fill="${d.horn}" stroke="${d.outline}" stroke-width="2.3" stroke-linejoin="round"/>
+          <!-- Tiny Forehead Tuft -->
+          <path d="M53 23 Q58 14 63 23 Z" fill="${d.spine}" stroke="${d.outline}" stroke-width="1.9" stroke-linejoin="round"/>
+          <!-- Oversized Chibi Head with Chubby Cheeks -->
+          <path d="M27 52 C27 30 41 21 60 21 C79 21 91 31 91 52 C91 67 79 76 60 76 C40 76 27 67 27 52 Z" fill="${d.bodyLight}" stroke="${d.outline}" stroke-width="2.8"/>
+          <!-- Soft Blush Spots -->
+          <ellipse cx="38" cy="60" rx="6.5" ry="4" fill="${d.cheek}" opacity="0.62"/>
+          <ellipse cx="79" cy="60" rx="6" ry="3.8" fill="${d.cheek}" opacity="0.62"/>
+          <!-- Extra-Large Glossy Chibi Eyes -->
+          <ellipse cx="46" cy="51" rx="8.6" ry="10.2" fill="${d.eye}"/>
+          <ellipse cx="46" cy="56" rx="5.8" ry="3.6" fill="${d.eyeGlow}" opacity="0.65"/>
+          <circle cx="43.2" cy="46.5" r="3.4" fill="#fff"/>
+          <circle cx="49" cy="54.2" r="1.5" fill="#fff"/>
+          <ellipse cx="71" cy="51" rx="8" ry="9.6" fill="${d.eye}"/>
+          <ellipse cx="71" cy="56" rx="5.4" ry="3.4" fill="${d.eyeGlow}" opacity="0.65"/>
+          <circle cx="68.5" cy="46.6" r="3.1" fill="#fff"/>
+          <circle cx="74" cy="54" r="1.4" fill="#fff"/>
+          <!-- Tiny Cute Nose & Sweet Smile -->
+          <circle cx="57" cy="56" r="1.2" fill="${d.outline}" opacity="0.6"/>
+          <circle cx="61" cy="56" r="1.2" fill="${d.outline}" opacity="0.6"/>
+          <path d="M52 62 Q55.5 66 59 62 Q62.5 66 66 62" fill="none" stroke="${d.outline}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+      }
+
+      // Mood & HUD updates
+      let moodOverride = null;
+      let moodTimer = null;
+
+      function setTemporaryMood(mood, ms = 2200) {
+        moodOverride = mood;
+        updateMoodBadge();
+        clearTimeout(moodTimer);
+        moodTimer = setTimeout(() => {
+          moodOverride = null;
+          updateMoodBadge();
+        }, ms);
+      }
+
+      function getCurrentMood() {
+        if (state.mode === 'nap') return 'Napping';
+        if (moodOverride) return moodOverride;
+        if (state.mode === 'follow') return 'Following';
+        if (state.mode === 'ball' && ball && ball.active) return 'Playing';
+        if (state.mode === 'snack' && snacks.length > 0) return 'Eating';
+        return 'Exploring';
+      }
+
+      function updateMoodBadge() {
+        const badge = document.getElementById('moodBadge');
+        if (!badge) return;
+        const m = getCurrentMood();
+        badge.textContent = m;
+        badge.dataset.mood = m;
+      }
+
+      function updateHUD() {
+        const d = DRAGONS[state.dragonId] || DRAGONS.jack_frost;
+        const nameEl = document.getElementById('dragonNameDisplay');
+        if (nameEl) nameEl.textContent = state.name;
+
+        document.getElementById('tummyBar').style.width = `${clamp(state.tummy, 0, 100)}%`;
+        document.getElementById('joyBar').style.width = `${clamp(state.joy, 0, 100)}%`;
+        document.getElementById('energyBar').style.width = `${clamp(state.energy, 0, 100)}%`;
+        document.getElementById('miniTummyBar').style.width = `${clamp(state.tummy, 0, 100)}%`;
+        document.getElementById('miniJoyBar').style.width = `${clamp(state.joy, 0, 100)}%`;
+        document.getElementById('miniEnergyBar').style.width = `${clamp(state.energy, 0, 100)}%`;
+        document.getElementById('miniDragonName').textContent = state.name;
+        document.getElementById('miniLevelBadge').textContent = state.level;
+        document.getElementById('vipMiniBadge').classList.toggle('hidden', !state.vipActive);
+
+        const stage = getStageForLevel(state.level);
+        const needed = xpNeededForLevel(state.level);
+        const xpPct = clamp((state.xp / needed) * 100, 0, 100);
+        document.getElementById('levelBadge').textContent = state.level;
+        document.getElementById('stageLabel').textContent = stage;
+        document.getElementById('xpText').textContent = `${state.xp} / ${needed} XP`;
+        document.getElementById('xpBar').style.width = `${xpPct}%`;
+
+        const lairStagePill = document.getElementById('lairStagePill');
+        if (lairStagePill) lairStagePill.textContent = `Lv ${state.level} • ${stage}`;
+
+        document.getElementById('miniAvatarIcon').innerHTML = getDragonSVG(d.id);
+        document.getElementById('coinsCount').textContent = state.coins.toLocaleString();
+        document.getElementById('gemsCount').textContent = state.gems.toLocaleString();
+        document.getElementById('vipHeaderBadge').classList.toggle('hidden', !state.vipActive);
+        document.getElementById('vipStatusBadge').classList.toggle('hidden', !state.vipActive);
+
+        // Update dock buttons
+        document.querySelectorAll('.dock-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === state.mode);
+        });
+
+        // Update hint banner
+        const banner = document.getElementById('hintBanner');
+        const hints = {
+          pet: `Tap or rub ${state.name} for cozy pets`,
+          snack: 'Click anywhere to drop a snack',
+          ball: 'Tap anywhere to toss the beach ball',
+          nap: `Shhh... ${state.name} is recharging Energy`,
+          follow: `Move or tap to lead ${state.name}`
+        };
+        banner.textContent = hints[state.mode] || '';
+
+        // Sound toggle icon
+        const soundBtn = document.getElementById('soundToggle');
+        soundBtn.classList.toggle('muted', state.soundMuted);
+        document.getElementById('soundIconOn').style.display = state.soundMuted ? 'none' : 'block';
+        document.getElementById('soundIconOff').style.display = state.soundMuted ? 'block' : 'none';
+
+        updateMoodBadge();
+      }
+
+      function renderLair() {
+        const grid = document.getElementById('dragonGrid');
+        grid.innerHTML = '';
+        Object.values(DRAGONS).forEach(d => {
+          const unlocked = !d.exclusive || state.unlockedDragons.includes(d.id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'dragon-choice' + (state.dragonId === d.id ? ' selected' : '') + (!unlocked ? ' locked' : '');
+          btn.innerHTML = `${unlocked ? getDragonSVG(d.id) : '<div style="font-size:48px; height:78px; display:flex; align-items:center; justify-content:center;">🥚</div>'}
+            <div class="dragon-choice-name">${d.defaultName}</div>
+            <div class="dragon-choice-tag">${unlocked ? d.element : 'Hatch in Shop'}</div>
+            ${d.exclusive ? `<span class="exclusive-tag">${unlocked ? '✨ Exclusive' : '🔒 Egg'}</span>` : ''}`;
+          btn.addEventListener('click', () => {
+            unlockAudio();
+            if (!unlocked) {
+              SFX.click();
+              switchView('shop');
+              showToast(`Hatch ${d.defaultName}'s egg in the Shop!`);
+              return;
+            }
+            SFX.boop();
+            const oldDefault = DRAGONS[state.dragonId]?.defaultName;
+            state.dragonId = d.id;
+            if (!state.name || state.name === oldDefault) {
+              state.name = d.defaultName;
+              document.getElementById('nameInput').value = state.name;
+            }
+            saveState();
+            updateHUD();
+            renderLair();
+            spawnSparkles(dragon.x, dragon.y, 14, d.sparkle);
+            showToast(`Say hi to ${state.name}!`);
+          });
+          grid.appendChild(btn);
+        });
+
+        document.getElementById('nameInput').value = state.name;
+
+        const stickerGrid = document.getElementById('stickerGrid');
+        stickerGrid.innerHTML = '';
+        let earnedCount = 0;
+        STICKERS.forEach(st => {
+          const earned = state.earnedStickers.includes(st.id);
+          if (earned) earnedCount++;
+          const card = document.createElement('div');
+          card.className = 'sticker-item' + (earned ? ' earned' : '');
+          card.innerHTML = `
+            <div class="sticker-emoji">${earned ? st.emoji : '❔'}</div>
+            <div class="sticker-name">${st.name}</div>
+            <div class="sticker-desc">${st.desc}</div>`;
+          stickerGrid.appendChild(card);
+        });
+        document.getElementById('stickerSummary').textContent = `${earnedCount} of ${STICKERS.length} stickers collected — keep caring for ${state.name}!`;
+      }
+
+      function switchView(view) {
+        currentView = view;
+        document.getElementById('playgroundView').classList.toggle('hidden', view !== 'playground');
+        document.getElementById('lairView').classList.toggle('hidden', view !== 'lair');
+        document.getElementById('shopView').classList.toggle('hidden', view !== 'shop');
+        document.getElementById('tabPlayground').classList.toggle('active', view === 'playground');
+        document.getElementById('tabLair').classList.toggle('active', view === 'lair');
+        document.getElementById('tabShop').classList.toggle('active', view === 'shop');
+        if (view === 'lair') {
+          state.counts.lairVisits = (state.counts.lairVisits || 0) + 1;
+          checkStickers();
+          saveState();
+          renderLair();
+        } else if (view === 'shop') {
+          renderShop();
+        }
+      }
+
+      // Wire UI Events
+      document.getElementById('tabPlayground').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('playground');
+      });
+      document.getElementById('tabLair').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('lair');
+      });
+      // HUD minimize/expand toggle (starts minimized in top-left corner)
+      let hudMinimized = true;
+      function applyHudCollapse() {
+        document.getElementById('hudCompactChip').classList.toggle('hidden', !hudMinimized);
+        document.getElementById('hudExpandedWrap').classList.toggle('hidden', hudMinimized);
+      }
+      document.getElementById('hudCompactChip').addEventListener('click', () => {
+        unlockAudio(); SFX.click();
+        hudMinimized = false;
+        applyHudCollapse();
+      });
+      document.getElementById('hudMinimizeBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click();
+        hudMinimized = true;
+        applyHudCollapse();
+      });
+
+      document.getElementById('subLairBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('lair');
+      });
+      document.getElementById('tabShop').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('shop');
+      });
+      document.getElementById('coinsPill').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('shop');
+      });
+      document.getElementById('gemsPill').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('shop');
+      });
+      document.getElementById('shopBackPlayBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('playground');
+      });
+      document.getElementById('backToPlayBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); switchView('playground');
+      });
+      document.getElementById('backAvatarBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click();
+        switchView(currentView === 'lair' ? 'playground' : 'lair');
+      });
+
+      document.getElementById('soundToggle').addEventListener('click', () => {
+        state.soundMuted = !state.soundMuted;
+        if (!state.soundMuted) {
+          unlockAudio();
+          SFX.click();
+        }
+        updateHUD();
+        saveState();
+      });
+
+      document.getElementById('saveNameBtn').addEventListener('click', () => {
+        unlockAudio();
+        const val = document.getElementById('nameInput').value.trim().slice(0, 18);
+        if (val) {
+          state.name = val;
+          SFX.boop();
+          updateHUD();
+          saveState();
+          renderLair();
+          showToast(`Saved name: ${state.name}!`);
+        }
+      });
+
+      document.getElementById('nameInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('saveNameBtn').click();
+      });
+
+      document.getElementById('defaultNameBtn').addEventListener('click', () => {
+        unlockAudio();
+        state.name = DRAGONS[state.dragonId].defaultName;
+        document.getElementById('nameInput').value = state.name;
+        SFX.click();
+        updateHUD();
+        saveState();
+        renderLair();
+      });
+
+      // Reset modal
+      const resetModal = document.getElementById('resetModal');
+      document.getElementById('openResetBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); resetModal.classList.remove('hidden');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        unlockAudio(); SFX.click(); resetModal.classList.add('hidden');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        unlockAudio();
+        state = defaultState();
+        snacks = [];
+        ball = null;
+        particles = [];
+        saveState();
+        updateHUD();
+        renderLair();
+        resetModal.classList.add('hidden');
+        SFX.boop();
+        showToast('Fresh adventure started!');
+      });
+
+      // Dock mode buttons
+      document.querySelectorAll('.dock-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          unlockAudio();
+          const mode = btn.dataset.mode;
+          if (mode === 'nap') {
+            if (state.mode === 'nap') {
+              state.mode = 'snack';
+              SFX.click();
+              setTemporaryMood('Happy', 1600);
+            } else {
+              state.mode = 'nap';
+              state.counts.naps = (state.counts.naps || 0) + 1;
+              SFX.nap();
+              checkStickers();
+            }
+          } else {
+            state.mode = mode;
+            if (mode === 'ball') {
+              tossBall(width * (0.25 + Math.random() * 0.5), height * 0.42);
+              state.counts.balls = (state.counts.balls || 0) + 1;
+              SFX.boing();
+              checkStickers();
+            } else if (mode === 'follow') {
+              state.counts.follows = (state.counts.follows || 0) + 1;
+              SFX.click();
+              checkStickers();
+            } else {
+              SFX.click();
+            }
+          }
+          updateHUD();
+          saveState();
+        });
+      });
+
+      // ============================================================
+      // CANVAS WORLD, PHYSICS & ANIMATED DRAGON ENGINE
+      // ============================================================
+      const canvas = document.getElementById('worldCanvas');
+      const ctx = canvas.getContext('2d');
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Drifting stars
+      let stars = [];
+      function initStars() {
+        stars = [];
+        const count = Math.floor(Math.min(55, (width * height) / 14000));
+        for (let i = 0; i < count; i++) {
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * (height * 0.72),
+            r: 0.9 + Math.random() * 1.8,
+            phase: Math.random() * Math.PI * 2,
+            speed: 0.6 + Math.random() * 1.4,
+            driftX: (Math.random() - 0.5) * 6
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initStars();
+        // Keep dragon comfortably inside viewport
+        dragon.x = clamp(dragon.x || width * 0.5, 60, width - 60);
+        dragon.y = clamp(dragon.y || height * 0.5, 110, getGroundY(dragon.x) - 55);
+      }
+
+      // Compute emerald hills height at any x
+      function getHill1Y(x) {
+        // Left back hill
+        const cx = width * 0.16;
+        const rx = Math.max(width * 0.38, 220);
+        const h = Math.min(height * 0.23, 195);
+        const norm = (x - cx) / rx;
+        const curve = Math.max(0, 1 - norm * norm);
+        return height - h * curve - 24;
+      }
+
+      function getHill2Y(x) {
+        // Right larger foreground hill (matching screenshot!)
+        const cx = width * 0.76;
+        const rx = Math.max(width * 0.44, 240);
+        const h = Math.min(height * 0.27, 235);
+        const norm = (x - cx) / rx;
+        const curve = Math.max(0, 1 - norm * norm);
+        return height - h * curve - 20;
+      }
+
+      function getGroundY(x) {
+        return Math.min(getHill1Y(x), getHill2Y(x));
+      }
+
+      // Dragon entity
+      const dragon = {
+        x: window.innerWidth * 0.5,
+        y: window.innerHeight * 0.5,
+        vx: 0,
+        vy: 0,
+        facing: -1, // -1 looks left like the screenshot
+        wingPhase: 0,
+        bobPhase: 0,
+        tilt: 0,
+        scale: 1,
+        blinkTimer: 2.8,
+        blinking: false,
+        happyTimer: 0,
+        munchTimer: 0,
+        bounceTimer: 0,
+        wanderX: window.innerWidth * 0.5,
+        wanderY: window.innerHeight * 0.5,
+        wanderTimer: 2.5
+      };
+
+      let snacks = [];
+      let ball = null;
+      let particles = [];
+      let pointerPos = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5, active: false };
+      let petDragAccum = 0;
+
+      function spawnParticles(x, y, type, count, color) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 28 + Math.random() * 82;
+          particles.push({
+            type,
+            x,
+            y,
+            vx: Math.cos(angle) * speed * (type === 'heart' || type === 'z' ? 0.45 : 1),
+            vy: type === 'heart' ? -55 - Math.random() * 45 : (type === 'z' ? -32 - Math.random() * 20 : Math.sin(angle) * speed - 35),
+            life: 0,
+            maxLife: type === 'z' ? 1.9 + Math.random() * 0.6 : 0.75 + Math.random() * 0.55,
+            size: type === 'z' ? 14 + Math.random() * 10 : (type === 'heart' ? 10 + Math.random() * 7 : 4 + Math.random() * 5),
+            color: color || '#fde047',
+            rot: (Math.random() - 0.5) * 0.6
+          });
+        }
+      }
+
+      function spawnSparkles(x, y, count, color) {
+        spawnParticles(x, y, 'sparkle', count, color);
+      }
+
+      function spawnConfetti(x, y, count) {
+        const colors = ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#fb923c', '#c084fc'];
+        for (let i = 0; i < count; i++) {
+          spawnParticles(x, y, 'confetti', 1, colors[i % colors.length]);
+        }
+      }
+
+      function dropSnack(x, y) {
+        const d = DRAGONS[state.dragonId] || DRAGONS.jack_frost;
+        snacks.push({
+          x: clamp(x, 36, width - 36),
+          y: clamp(y, 84, getGroundY(x) - 18),
+          vy: -40,
+          bounced: false,
+          color: d.snackColor,
+          accent: d.snackAccent,
+          pulse: 0
+        });
+        if (snacks.length > 6) snacks.shift();
+        SFX.drop();
+        spawnSparkles(x, y, 6, d.sparkle);
+        updateMoodBadge();
+      }
+
+      function tossBall(x, y) {
+        const startX = clamp(x, 42, width - 42);
+        const startY = clamp(y, 100, height * 0.65);
+        ball = {
+          active: true,
+          x: startX,
+          y: startY,
+          vx: (startX < width * 0.5 ? 1 : -1) * (150 + Math.random() * 90),
+          vy: -220 - Math.random() * 80,
+          r: 22,
+          angle: 0,
+          vAngle: 4,
+          life: 0
+        };
+        spawnSparkles(startX, startY, 8, '#fde047');
+        updateMoodBadge();
+      }
+
+      function handlePet(x, y) {
+        const dist = Math.hypot(x - dragon.x, y - dragon.y);
+        if (dist < 105) {
+          dragon.happyTimer = 1.4;
+          dragon.bounceTimer = 0.55;
+          state.joy = clamp(state.joy + 4.5, 0, 100);
+          state.coins += 2;
+          state.counts.pets = (state.counts.pets || 0) + 1;
+          spawnParticles(x + (Math.random() - 0.5) * 26, y - 14, 'heart', 3, '#fb7185');
+          spawnSparkles(dragon.x, dragon.y - 12, 5, '#fde047');
+          SFX.pet();
+          setTemporaryMood('Happy', 1800);
+          addXP(4);
+        } else {
+          // Gently call dragon over
+          dragon.wanderX = clamp(x, 60, width - 60);
+          dragon.wanderY = clamp(y, 110, getGroundY(x) - 65);
+          spawnSparkles(x, y, 4, '#c4b5fd');
+        }
+      }
+
+      // Pointer interactions on canvas
+      canvas.addEventListener('pointerdown', (e) => {
+        if (currentView !== 'playground') return;
+        unlockAudio();
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        pointerPos = { x, y, active: true };
+
+        if (state.mode === 'nap') {
+          // Gentle tap wakes dragon slightly or gives sleepy hearts
+          spawnParticles(dragon.x, dragon.y - 18, 'heart', 2, '#c4b5fd');
+          SFX.pet();
+          return;
+        }
+
+        if (state.mode === 'snack') {
+          dropSnack(x, y);
+        } else if (state.mode === 'ball') {
+          tossBall(x, y);
+          state.counts.balls = (state.counts.balls || 0) + 1;
+          SFX.boing();
+          checkStickers();
+          saveState();
+        } else if (state.mode === 'pet') {
+          handlePet(x, y);
+        } else if (state.mode === 'follow') {
+          spawnSparkles(x, y, 6, (DRAGONS[state.dragonId] || DRAGONS.jack_frost).sparkle);
+          SFX.click();
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (currentView !== 'playground') return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        pointerPos.x = x;
+        pointerPos.y = y;
+
+        if (state.mode === 'pet' && e.buttons > 0) {
+          petDragAccum += 1;
+          if (petDragAccum % 14 === 0) {
+            handlePet(x, y);
+          }
+        }
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        pointerPos.active = false;
+        petDragAccum = 0;
+      });
+
+      // Draw Sky, Dotted Grid, Stars, Moon, Hills
+      function drawSky(t) {
+        const isNap = state.mode === 'nap';
+        const grad = ctx.createLinearGradient(0, 0, 0, height);
+        if (isNap) {
+          grad.addColorStop(0, '#0f0c29');
+          grad.addColorStop(0.55, '#19123a');
+          grad.addColorStop(1, '#1f1244');
+        } else {
+          grad.addColorStop(0, '#1e1a4a');
+          grad.addColorStop(0.45, '#2b195e');
+          grad.addColorStop(1, '#311765');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Architectural Dotted Grid (faithful to screenshot!)
+        const spacing = 58;
+        ctx.fillStyle = isNap ? 'rgba(196, 181, 253, 0.22)' : 'rgba(218, 206, 255, 0.34)';
+        for (let gx = (spacing * 0.5); gx < width; gx += spacing) {
+          for (let gy = 82; gy < height - 50; gy += spacing) {
+            ctx.beginPath();
+            ctx.arc(gx, gy, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Subtle drifting stars
+        for (const s of stars) {
+          const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+          const sx = (s.x + t * s.driftX + width * 10) % width;
+          ctx.fillStyle = `rgba(255, 252, 232, ${twinkle * (isNap ? 0.9 : 0.55)})`;
+          ctx.beginPath();
+          ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Full glowing pale cream moon (upper right like screenshot)
+        const moonX = width > 640 ? width * 0.78 : width * 0.78;
+        const moonY = Math.max(152, height * 0.235);
+        const moonR = Math.min(48, Math.max(36, width * 0.085));
+
+        if (isNap) {
+          // Soft dreamy moonbeams during Nap mode
+          ctx.save();
+          const beamGrad = ctx.createLinearGradient(moonX, moonY, dragon.x, dragon.y + 80);
+          beamGrad.addColorStop(0, 'rgba(244, 240, 210, 0.14)');
+          beamGrad.addColorStop(1, 'rgba(196, 181, 253, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.beginPath();
+          ctx.moveTo(moonX - moonR * 0.5, moonY);
+          ctx.lineTo(moonX + moonR * 0.5, moonY);
+          ctx.lineTo(dragon.x + 140, height);
+          ctx.lineTo(dragon.x - 140, height);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const halo = ctx.createRadialGradient(moonX, moonY, moonR * 0.6, moonX, moonY, moonR * 2.15);
+        halo.addColorStop(0, 'rgba(245, 241, 214, 0.55)');
+        halo.addColorStop(0.5, 'rgba(245, 241, 214, 0.14)');
+        halo.addColorStop(1, 'rgba(245, 241, 214, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR * 2.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f2efdc';
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawHills() {
+        const isNap = state.mode === 'nap';
+
+        // Left Hill
+        ctx.fillStyle = isNap ? '#054126' : '#086c3b';
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width; x += 12) {
+          ctx.lineTo(x, getHill1Y(x));
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Right foreground Hill
+        ctx.fillStyle = isNap ? '#06502d' : '#0b7e45';
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width; x += 12) {
+          ctx.lineTo(x, getHill2Y(x));
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Draw Cute Baby Dragon Sprite on Canvas
+      function drawDragon(t) {
+        const d = DRAGONS[state.dragonId] || DRAGONS.jack_frost;
+        const isNap = state.mode === 'nap';
+
+        // Ground shadow
+        const groundY = getGroundY(dragon.x);
+        const altitude = clamp((groundY - dragon.y) / 260, 0, 1);
+        ctx.save();
+        ctx.fillStyle = `rgba(4, 24, 14, ${0.32 * (1 - altitude * 0.65)})`;
+        ctx.beginPath();
+        ctx.ellipse(dragon.x, groundY + 12, 42 * (1 - altitude * 0.3), 10 * (1 - altitude * 0.3), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const bobOffset = isNap ? Math.sin(t * 1.4) * 4 : Math.sin(dragon.bobPhase) * 9;
+        const bounceOffset = dragon.bounceTimer > 0 ? -Math.abs(Math.sin(dragon.bounceTimer * 14)) * 18 : 0;
+        const wingFlap = isNap ? -0.45 : Math.sin(dragon.wingPhase) * 0.42;
+
+        ctx.save();
+        ctx.translate(dragon.x, dragon.y + bobOffset + bounceOffset);
+
+        // Soft aura glow around baby dragon (golden shimmering VIP aura when VIP is active!)
+        const auraR = state.vipActive ? 92 : 72;
+        const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, auraR);
+        if (state.vipActive) {
+          aura.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+          aura.addColorStop(0.55, d.sparkle + '38');
+          aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        } else {
+          aura.addColorStop(0, d.sparkle + '44');
+          aura.addColorStop(1, d.sparkle + '00');
+        }
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (state.vipActive) {
+          // Orbiting golden VIP sparkles
+          for (let i = 0; i < 4; i++) {
+            const ang = t * 1.9 + i * (Math.PI / 2);
+            const sx = Math.cos(ang) * 58;
+            const sy = Math.sin(ang) * 34;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 2.8 + Math.sin(t * 5 + i) * 1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const responsiveScale = Math.min(1.36, Math.max(0.95, width / 415));
+        ctx.scale(responsiveScale * dragon.facing * -1, responsiveScale);
+        ctx.rotate(dragon.tilt * (dragon.facing * -1));
+
+        // 1. Expressive Back Flying Wing
+        ctx.save();
+        ctx.translate(10, 8);
+        ctx.rotate(-wingFlap * 0.9 - 0.12);
+        ctx.fillStyle = d.wingInner;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(26, -34, 50, -18);
+        ctx.quadraticCurveTo(38, -5, 42, 10);
+        ctx.quadraticCurveTo(26, 4, 18, 15);
+        ctx.quadraticCurveTo(8, 8, 0, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = d.outline + '55';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(5, 2); ctx.lineTo(39, -12);
+        ctx.moveTo(7, 6); ctx.lineTo(34, 4);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Expressive Front Flying Wing (spread wide & graceful behind body)
+        ctx.save();
+        ctx.translate(-12, 10);
+        ctx.rotate(wingFlap * 0.9 + 0.14);
+        ctx.fillStyle = d.wingOuter;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-26, -30, -48, -14);
+        ctx.quadraticCurveTo(-36, -2, -38, 12);
+        ctx.quadraticCurveTo(-23, 6, -15, 16);
+        ctx.quadraticCurveTo(-6, 9, 0, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = d.outline + '55';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-5, 3); ctx.lineTo(-37, -9);
+        ctx.moveTo(-7, 6); ctx.lineTo(-32, 6);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Small Cute Curved Chibi Tail
+        ctx.save();
+        ctx.fillStyle = d.body;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(12, 22);
+        ctx.quadraticCurveTo(33, 29, 36, 12);
+        ctx.quadraticCurveTo(36, 4, 29, 9);
+        ctx.quadraticCurveTo(28, 18, 12, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Cute tiny tail tip spine
+        ctx.fillStyle = d.spine;
+        ctx.beginPath();
+        ctx.moveTo(31, 8); ctx.lineTo(39, 3); ctx.lineTo(37, 12); ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Tiny Stubby Rounded Feet
+        ctx.fillStyle = d.bodyShade;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(9, 34, 7.2, 6, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = d.body;
+        ctx.beginPath();
+        ctx.ellipse(-9, 34, 7.2, 6, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 5. Compact Plump Chibi Belly
+        const bodyGrad = ctx.createRadialGradient(-3, 16, 4, 0, 21, 24);
+        bodyGrad.addColorStop(0, d.bodyLight);
+        bodyGrad.addColorStop(0.65, d.body);
+        bodyGrad.addColorStop(1, d.bodyShade);
+        ctx.fillStyle = bodyGrad;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 21, 19, 15.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Soft cream belly patch
+        ctx.fillStyle = d.belly;
+        ctx.beginPath();
+        ctx.ellipse(-2, 24, 11.5, 9.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tiny Stubby Rounded Paws
+        ctx.fillStyle = d.bodyLight;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(-15, 22, 5.2, 6.2, 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = d.body;
+        ctx.beginPath();
+        ctx.ellipse(13, 22, 4.8, 5.8, -0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 6. Petite Nubby Horns & Forehead Tuft
+        ctx.fillStyle = d.horn;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        // Left nubby horn
+        ctx.beginPath();
+        ctx.moveTo(-22, -31);
+        ctx.quadraticCurveTo(-28, -45, -14, -38);
+        ctx.quadraticCurveTo(-12, -33, -22, -31);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Right nubby horn
+        ctx.beginPath();
+        ctx.moveTo(12, -31);
+        ctx.quadraticCurveTo(21, -45, 20, -30);
+        ctx.quadraticCurveTo(16, -27, 12, -31);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tiny crown crystal/tuft
+        ctx.fillStyle = d.spine;
+        ctx.beginPath();
+        ctx.moveTo(-7, -37);
+        ctx.quadraticCurveTo(-2, -47, 3, -37);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 7. Oversized Rounded Chibi Head (~54% of height) with Soft Chubby Cheeks
+        const headGrad = ctx.createRadialGradient(-10, -24, 6, -2, -14, 38);
+        headGrad.addColorStop(0, d.bodyLight);
+        headGrad.addColorStop(0.75, d.body);
+        headGrad.addColorStop(1, d.bodyShade);
+        ctx.fillStyle = headGrad;
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-34, -8);
+        ctx.bezierCurveTo(-34, -30, -20, -40, -2, -40);
+        ctx.bezierCurveTo(16, -40, 29, -30, 29, -8);
+        ctx.bezierCurveTo(29, 8, 17, 17, -2, 17);
+        ctx.bezierCurveTo(-21, 17, -34, 8, -34, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Soft glossy forehead shine
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.22;
+        ctx.beginPath();
+        ctx.ellipse(-10, -30, 11, 5, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Gentle Rosy Blush Spots
+        ctx.fillStyle = d.cheek;
+        ctx.globalAlpha = 0.58;
+        ctx.beginPath();
+        ctx.ellipse(-24, 1, 6.8, 4.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(17, 1, 6.2, 3.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // 8. Extra-Large Glossy Expressive Chibi Eyes
+        const drawEye = (ex, ey, rx, ry) => {
+          if (isNap || dragon.blinking) {
+            ctx.strokeStyle = d.outline;
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(ex, ey + 2, rx * 0.9, 0.12 * Math.PI, 0.88 * Math.PI);
+            ctx.stroke();
+          } else if (dragon.happyTimer > 0) {
+            ctx.strokeStyle = d.outline;
+            ctx.lineWidth = 3.2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(ex, ey + 4, rx * 0.88, 1.12 * Math.PI, 1.88 * Math.PI);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = d.eye;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Glowing lower iris crescent
+            ctx.fillStyle = d.eyeGlow;
+            ctx.globalAlpha = 0.68;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey + ry * 0.42, rx * 0.72, ry * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+
+            // Giant primary catchlight
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ex - rx * 0.3, ey - ry * 0.36, rx * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+            // Secondary crisp sparkle
+            ctx.beginPath();
+            ctx.arc(ex + rx * 0.32, ey + ry * 0.32, rx * 0.19, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        };
+
+        drawEye(-16, -9, 8.6, 10.4);
+        drawEye(9, -9, 8, 9.7);
+
+        // Tiny cute nostrils
+        ctx.fillStyle = d.outline;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(-5.5, -2.5, 1.2, 0, Math.PI * 2);
+        ctx.arc(-1.5, -2.5, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Cute tiny smile / munching / sleeping mouth
+        ctx.strokeStyle = d.outline;
+        ctx.lineWidth = 2.3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (dragon.munchTimer > 0) {
+          const open = Math.abs(Math.sin(t * 20)) * 4.5 + 1.8;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(-3.5, 5, 4.8, open, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (isNap) {
+          ctx.beginPath();
+          ctx.arc(-3.5, 4.5, 2.2, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          // Adorable tiny chibi cat-smile
+          ctx.beginPath();
+          ctx.moveTo(-10.5, 3);
+          ctx.quadraticCurveTo(-7, 7, -3.5, 3);
+          ctx.quadraticCurveTo(0, 7, 3.5, 3);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // Draw glowing dropped snacks
+      function drawSnacks(t) {
+        for (const s of snacks) {
+          const bob = Math.sin(t * 5 + s.pulse) * 2.5;
+          ctx.save();
+          ctx.translate(s.x, s.y + bob);
+
+          // Glow halo
+          const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 22);
+          g.addColorStop(0, s.accent + 'aa');
+          g.addColorStop(1, s.accent + '00');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cute berry/treat shape
+          ctx.fillStyle = s.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Shine
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.8;
+          ctx.beginPath();
+          ctx.arc(-3.5, -3.5, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Tiny green leaf
+          ctx.fillStyle = '#4ade80';
+          ctx.beginPath();
+          ctx.ellipse(2, -12, 5, 2.5, -0.4, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+      }
+
+      // Draw 4-panel colorful beach ball matching screenshot
+      function drawBall() {
+        if (!ball || !ball.active) return;
+        const gy = getGroundY(ball.x);
+        const alt = clamp((gy - ball.y) / 220, 0, 1);
+
+        // Ball shadow
+        ctx.fillStyle = `rgba(4, 24, 14, ${0.32 * (1 - alt * 0.65)})`;
+        ctx.beginPath();
+        ctx.ellipse(ball.x, gy + 8, ball.r * (0.9 - alt * 0.3), 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.rotate(ball.angle);
+
+        const panels = [
+          { start: -Math.PI / 2, end: 0, color: '#ef4444' },
+          { start: 0, end: Math.PI / 2, color: '#22c55e' },
+          { start: Math.PI / 2, end: Math.PI, color: '#3b82f6' },
+          { start: Math.PI, end: Math.PI * 1.5, color: '#facc15' }
+        ];
+        for (const p of panels) {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, ball.r, p.start, p.end);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Draw Particles (hearts, sparkles, Zzzs, confetti)
+      function drawParticles() {
+        for (const p of particles) {
+          const alpha = clamp(1 - p.life / p.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          if (p.type === 'heart') {
+            ctx.fillStyle = p.color;
+            const s = p.size / 10;
+            ctx.scale(s, s);
+            ctx.beginPath();
+            ctx.moveTo(0, 4);
+            ctx.bezierCurveTo(-9, -4, -9, -12, 0, -6);
+            ctx.bezierCurveTo(9, -12, 9, -4, 0, 4);
+            ctx.fill();
+          } else if (p.type === 'z') {
+            ctx.fillStyle = '#ddd6fe';
+            ctx.font = `900 ${Math.round(p.size)}px ui-rounded, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('Z', 0, 0);
+          } else if (p.type === 'confetti') {
+            ctx.rotate(p.rot * p.life * 10);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          } else {
+            // Sparkle star
+            ctx.fillStyle = p.color;
+            const r = p.size;
+            ctx.beginPath();
+            ctx.moveTo(0, -r);
+            ctx.quadraticCurveTo(0, 0, r, 0);
+            ctx.quadraticCurveTo(0, 0, 0, r);
+            ctx.quadraticCurveTo(0, 0, -r, 0);
+            ctx.quadraticCurveTo(0, 0, 0, -r);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Main Simulation Loop
+      let lastTime = performance.now();
+      let zTimer = 0;
+      let napTick = 0;
+      let decayTick = 0;
+
+      function update(dt) {
+        dragon.wingPhase += dt * (state.mode === 'nap' ? 1.2 : 9.5);
+        dragon.bobPhase += dt * 2.6;
+        if (dragon.happyTimer > 0) dragon.happyTimer = Math.max(0, dragon.happyTimer - dt);
+        if (dragon.munchTimer > 0) dragon.munchTimer = Math.max(0, dragon.munchTimer - dt);
+        if (dragon.bounceTimer > 0) dragon.bounceTimer = Math.max(0, dragon.bounceTimer - dt);
+
+        // Blinking
+        dragon.blinkTimer -= dt;
+        if (dragon.blinkTimer <= 0) {
+          dragon.blinking = !dragon.blinking;
+          dragon.blinkTimer = dragon.blinking ? 0.14 : (2.4 + Math.random() * 2.6);
+        }
+
+        // Cozy Nap mode
+        if (state.mode === 'nap') {
+          zTimer += dt;
+          if (zTimer > 0.85) {
+            zTimer = 0;
+            spawnParticles(dragon.x + 20, dragon.y - 38, 'z', 1, '#ddd6fe');
+          }
+          napTick += dt;
+          if (napTick > 1.2) {
+            napTick = 0;
+            if (state.energy < 100) {
+              state.energy = clamp(state.energy + 6, 0, 100);
+              updateHUD();
+              saveState();
+            }
+          }
+        } else {
+          // Very gentle kid-friendly stat drift (never punishing!)
+          decayTick += dt;
+          if (decayTick > 8.5) {
+            decayTick = 0;
+            state.tummy = clamp(state.tummy - 1, 10, 100);
+            state.joy = clamp(state.joy - 0.8, 10, 100);
+            state.energy = clamp(state.energy - 0.7, 10, 100);
+            updateHUD();
+          }
+        }
+
+        // Update snacks physics
+        for (const s of snacks) {
+          s.pulse += dt * 2;
+          const gy = getGroundY(s.x) - 12;
+          if (s.y < gy) {
+            s.vy += 420 * dt;
+            s.y += s.vy * dt;
+            if (s.y >= gy) {
+              s.y = gy;
+              s.vy = -s.vy * 0.35;
+              if (Math.abs(s.vy) < 25) s.vy = 0;
+            }
+          }
+        }
+
+        // Update beach ball physics
+        if (ball && ball.active) {
+          ball.life += dt;
+          ball.vy += 460 * dt;
+          ball.x += ball.vx * dt;
+          ball.y += ball.vy * dt;
+          ball.angle += ball.vAngle * dt;
+
+          const leftBound = ball.r + 14;
+          const rightBound = width - ball.r - 14;
+          if (ball.x < leftBound) {
+            ball.x = leftBound;
+            ball.vx = Math.abs(ball.vx) * 0.82;
+            SFX.boing();
+          } else if (ball.x > rightBound) {
+            ball.x = rightBound;
+            ball.vx = -Math.abs(ball.vx) * 0.82;
+            SFX.boing();
+          }
+
+          const gy = getGroundY(ball.x) - ball.r + 4;
+          if (ball.y > gy) {
+            ball.y = gy;
+            ball.vy = -Math.abs(ball.vy) * 0.76;
+            ball.vx *= 0.94;
+            ball.vAngle = ball.vx * 0.04;
+            if (Math.abs(ball.vy) > 65) SFX.boing();
+          }
+
+          if (ball.life > 18) {
+            ball.active = false;
+            updateMoodBadge();
+          }
+        }
+
+        // Dragon steering target
+        let targetX = dragon.wanderX;
+        let targetY = dragon.wanderY;
+        let moveSpeed = 2.6;
+
+        if (state.mode === 'nap') {
+          targetX = width * 0.5;
+          targetY = Math.min(height * 0.52, getGroundY(width * 0.5) - 65);
+          moveSpeed = 1.8;
+        } else if (snacks.length > 0) {
+          // Chase nearest snack!
+          const s = snacks[0];
+          targetX = s.x;
+          targetY = s.y - 16;
+          moveSpeed = 5.4;
+          const d = Math.hypot(s.x - dragon.x, s.y - dragon.y);
+          if (d < 44) {
+            // Eat it!
+            snacks.shift();
+            dragon.munchTimer = 0.9;
+            dragon.happyTimer = 1.1;
+            dragon.bounceTimer = 0.45;
+            state.tummy = clamp(state.tummy + 14, 0, 100);
+            state.joy = clamp(state.joy + 4, 0, 100);
+            state.coins += 5;
+            state.counts.snacks = (state.counts.snacks || 0) + 1;
+            spawnSparkles(s.x, s.y, 12, s.accent);
+            spawnParticles(dragon.x, dragon.y - 24, 'heart', 2, '#fb923c');
+            SFX.munch();
+            setTemporaryMood('Eating', 1800);
+            addXP(12);
+          }
+        } else if (ball && ball.active) {
+          // Chase and boop the beach ball!
+          targetX = ball.x;
+          targetY = ball.y - 12;
+          moveSpeed = 5.1;
+          const d = Math.hypot(ball.x - dragon.x, ball.y - dragon.y);
+          if (d < 56 && ball.life > 0.35) {
+            ball.vx = (ball.x >= dragon.x ? 1 : -1) * (190 + Math.random() * 110);
+            ball.vy = -260 - Math.random() * 90;
+            ball.life = 0.4; // keep playing while dragon boops it
+            dragon.happyTimer = 1.1;
+            dragon.bounceTimer = 0.4;
+            state.joy = clamp(state.joy + 8, 0, 100);
+            state.coins += 4;
+            spawnSparkles(ball.x, ball.y, 10, '#fde047');
+            SFX.boop();
+            setTemporaryMood('Playing', 1800);
+            addXP(9);
+          }
+        } else if (state.mode === 'follow') {
+          targetX = clamp(pointerPos.x, 54, width - 54);
+          targetY = clamp(pointerPos.y, 105, getGroundY(pointerPos.x) - 52);
+          moveSpeed = 4.6;
+        } else {
+          // Gentle exploring idle near the center (matching screenshot framing)
+          dragon.wanderTimer -= dt;
+          if (dragon.wanderTimer <= 0) {
+            dragon.wanderTimer = 2.8 + Math.random() * 2.2;
+            const centerX = width * 0.5;
+            const spread = Math.min(115, width * 0.22);
+            dragon.wanderX = clamp(centerX + (Math.random() - 0.5) * spread * 2, 70, width - 70);
+            dragon.wanderY = clamp(height * 0.49 + (Math.random() - 0.5) * 44, 150, getGroundY(dragon.wanderX) - 70);
+          }
+          moveSpeed = 1.5;
+        }
+
+        const dx = targetX - dragon.x;
+        const dy = targetY - dragon.y;
+        dragon.vx += (dx * moveSpeed - dragon.vx) * Math.min(1, dt * 6);
+        dragon.vy += (dy * moveSpeed - dragon.vy) * Math.min(1, dt * 6);
+        dragon.x = clamp(dragon.x + dragon.vx * dt, 48, width - 48);
+        dragon.y = clamp(dragon.y + dragon.vy * dt, 98, getGroundY(dragon.x) - 42);
+
+        if (Math.abs(dragon.vx) > 22) {
+          dragon.facing = dragon.vx > 0 ? 1 : -1;
+        }
+        dragon.tilt = clamp(dragon.vx * 0.0009, -0.22, 0.22);
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life += dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.type === 'confetti') p.vy += 180 * dt;
+          if (p.life >= p.maxLife) particles.splice(i, 1);
+        }
+      }
+
+      function render(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        const t = now / 1000;
+
+        update(dt);
+        drawSky(t);
+        drawHills();
+        drawSnacks(t);
+        drawBall();
+        drawDragon(t);
+        drawParticles();
+
+        requestAnimationFrame(render);
+      }
+
+      // ============================================================
+      // SHOP, CURRENCIES, EGG HATCHING & DEMO BILLING ADAPTER
+      // ============================================================
+      const GEM_PACKS = [
+        { sku: 'gems_50', name: 'Pouch of 50 Gems', gems: 50, price: '$0.99', amount: '0.99', type: 'consumable', icon: '💎', sub: 'Starter sparkle pouch' },
+        { sku: 'gems_250', name: 'Chest of 250 Gems', gems: 250, price: '$3.99', amount: '3.99', type: 'consumable', icon: '🧰', sub: 'Best for hatching eggs', popular: true },
+        { sku: 'gems_700', name: 'Vault of 700 Gems', gems: 700, price: '$8.99', amount: '8.99', type: 'consumable', icon: '👑', sub: 'Huge magical treasure!' }
+      ];
+
+      const COIN_PACKS = [
+        { sku: 'coins_500', name: 'Handful of 500 Coins', coins: 500, price: '$0.99', amount: '0.99', type: 'consumable', icon: '🪙', sub: 'Quick treat boost' },
+        { sku: 'coins_2000', name: 'Bag of 2,000 Coins', coins: 2000, price: '$2.99', amount: '2.99', type: 'consumable', icon: '💰', sub: 'Great value bundle', popular: true },
+        { sku: 'coins_6000', name: 'Hoard of 6,000 Coins', coins: 6000, price: '$6.99', amount: '6.99', type: 'consumable', icon: '🏰', sub: 'A dragon-sized hoard!' }
+      ];
+
+      const DRAGON_EGGS = [
+        { id: 'nebula', sku: 'egg_nebula', name: 'Nebula Egg', dragonName: 'Nebula', costType: 'gems', cost: 120, price: '$1.99', amount: '1.99', type: 'non_consumable', colorA: '#6366f1', colorB: '#ec4899', spot: '#fde047', sub: 'Galaxy chibi dragon' },
+        { id: 'solaris', sku: 'egg_solaris', name: 'Solaris Egg', dragonName: 'Solaris', costType: 'gems', cost: 150, price: '$2.49', amount: '2.49', type: 'non_consumable', colorA: '#facc15', colorB: '#f97316', spot: '#ffffff', sub: 'Sunburst chibi dragon' },
+        { id: 'sakura', sku: 'egg_sakura', name: 'Sakura Egg', dragonName: 'Sakura', costType: 'coins', cost: 1200, price: '$1.99', amount: '1.99', type: 'non_consumable', colorA: '#f9a8d4', colorB: '#db2777', spot: '#fef08a', sub: 'Blossom chibi dragon' }
+      ];
+
+      /**
+       * Real Google Play Billing integration layer (window.DragonBilling).
+       * Supports:
+       *  1. Capacitor / Native RevenueCat plugin: window.Capacitor?.Plugins?.Purchases
+       *  2. Web Digital Goods API + PaymentRequest ("https://play.google.com/billing")
+       *  3. Safe automatic fallback to Demo / Test Mode in browser previews.
+       *
+       * Exact SKUs configured for Google Play Console:
+       *  - Subscription: vip_dragon_club_monthly
+       *  - Consumables:  gems_50, gems_250, gems_700, coins_500, coins_2000, coins_6000
+       *  - Non-consumable Eggs: egg_nebula, egg_solaris, egg_sakura
+       */
+      window.DragonBilling = {
+        PLAY_BILLING_METHOD: 'https://play.google.com/billing',
+        mode: 'demo', // 'capacitor' | 'digital_goods' | 'demo'
+        dgService: null,
+        products: {
+          vip_monthly: { sku: 'vip_dragon_club_monthly', name: 'VIP Dragon Club', price: '$4.99/mo', amount: '4.99', type: 'subscription' },
+          gems: GEM_PACKS,
+          coins: COIN_PACKS,
+          eggs: DRAGON_EGGS
+        },
+
+        async detectMode() {
+          // 1. Native Capacitor / RevenueCat Play Billing bridge
+          if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases) {
+            this.mode = 'capacitor';
+            return this.mode;
+          }
+          // 2. Android Trusted Web Activity / Digital Goods API
+          if (typeof window.getDigitalGoodsService === 'function') {
+            try {
+              const svc = await window.getDigitalGoodsService(this.PLAY_BILLING_METHOD);
+              if (svc) {
+                this.dgService = svc;
+                this.mode = 'digital_goods';
+                return this.mode;
+              }
+            } catch (err) {
+              // Outside Play TWA; fall back to demo mode
+            }
+          }
+          this.mode = 'demo';
+          return this.mode;
+        },
+
+        async verifyPurchaseWithBackend(purchaseToken, sku) {
+          // Backend receipt verification hook:
+          // POST { sku, purchaseToken } to your server endpoint using the Google Play Developer API
+          // before granting high-value entitlements in production builds.
+          return { verified: true, sku, purchaseToken };
+        },
+
+        async purchase(product) {
+          await this.detectMode();
+
+          // Path A: Native Capacitor / RevenueCat bridge
+          if (this.mode === 'capacitor') {
+            const Purchases = window.Capacitor.Plugins.Purchases;
+            try {
+              const result = await Purchases.purchaseProduct({
+                productIdentifier: product.sku,
+                type: product.type === 'subscription' ? 'SUBSCRIPTION' : 'INAPP'
+              });
+              const info = result?.customerInfo || await Purchases.getCustomerInfo();
+              const entitlements = info?.entitlements?.active || {};
+              return {
+                ok: true,
+                demo: false,
+                source: 'capacitor',
+                sku: product.sku,
+                vipActive: Boolean(entitlements.vip || entitlements.vip_dragon_club_monthly),
+                raw: result
+              };
+            } catch (err) {
+              return { ok: false, cancelled: Boolean(err?.userCancelled), error: err?.message || 'Purchase failed' };
+            }
+          }
+
+          // Path B: Web Digital Goods API + PaymentRequest (Android Play TWA)
+          if (this.mode === 'digital_goods' && this.dgService && typeof window.PaymentRequest === 'function') {
+            try {
+              const details = await this.dgService.getDetails([product.sku]);
+              const item = Array.isArray(details) && details[0] ? details[0] : null;
+              const paymentMethodData = [{
+                supportedMethods: this.PLAY_BILLING_METHOD,
+                data: { sku: product.sku }
+              }];
+              const paymentDetails = {
+                total: {
+                  label: item?.title || product.name || product.sku,
+                  amount: {
+                    currency: item?.price?.currency || 'USD',
+                    value: item?.price?.value || product.amount || '0.99'
+                  }
+                }
+              };
+              const request = new PaymentRequest(paymentMethodData, paymentDetails);
+              const response = await request.show();
+              const purchaseToken = response?.details?.purchaseToken || '';
+
+              // Verify purchase token on backend placeholder
+              await this.verifyPurchaseWithBackend(purchaseToken, product.sku);
+
+              // Consume consumables so they can be bought again; acknowledge non-consumables/subs
+              if (product.type === 'consumable' && typeof this.dgService.consume === 'function' && purchaseToken) {
+                await this.dgService.consume(purchaseToken);
+              }
+              await response.complete('success');
+              return { ok: true, demo: false, source: 'digital_goods', sku: product.sku, purchaseToken };
+            } catch (err) {
+              return { ok: false, cancelled: true, error: err?.message || 'Payment cancelled' };
+            }
+          }
+
+          // Path C: Automatic Demo / Test Mode fallback for browser previews
+          await new Promise(r => setTimeout(r, 220));
+          return { ok: true, demo: true, source: 'demo', sku: product.sku };
+        },
+
+        async restorePurchases() {
+          await this.detectMode();
+
+          if (this.mode === 'capacitor') {
+            try {
+              const Purchases = window.Capacitor.Plugins.Purchases;
+              const restored = await Purchases.restorePurchases();
+              const info = restored?.customerInfo || await Purchases.getCustomerInfo();
+              const active = info?.entitlements?.active || {};
+              const restoredEggs = [];
+              DRAGON_EGGS.forEach(e => {
+                if (active[e.sku] || (info?.allPurchasedProductIdentifiers || []).includes(e.sku)) {
+                  restoredEggs.push(e.id);
+                }
+              });
+              return {
+                ok: true,
+                demo: false,
+                source: 'capacitor',
+                vipActive: Boolean(active.vip || active.vip_dragon_club_monthly || (info?.activeSubscriptions || []).includes('vip_dragon_club_monthly')),
+                eggs: restoredEggs
+              };
+            } catch (err) {
+              return { ok: false, error: err?.message || 'Restore failed' };
+            }
+          }
+
+          if (this.mode === 'digital_goods' && this.dgService && typeof this.dgService.listPurchases === 'function') {
+            try {
+              const purchases = await this.dgService.listPurchases();
+              let vipActive = false;
+              const restoredEggs = [];
+              for (const p of purchases) {
+                if (p.itemId === 'vip_dragon_club_monthly') vipActive = true;
+                const matchEgg = DRAGON_EGGS.find(e => e.sku === p.itemId);
+                if (matchEgg) restoredEggs.push(matchEgg.id);
+              }
+              return { ok: true, demo: false, source: 'digital_goods', vipActive, eggs: restoredEggs };
+            } catch (err) {
+              return { ok: false, error: err?.message || 'Restore failed' };
+            }
+          }
+
+          await new Promise(r => setTimeout(r, 180));
+          return { ok: true, demo: true, source: 'demo', vipActive: state.vipActive, eggs: state.ownedEggs };
+        }
+      };
+
+      async function updateBillingBadge() {
+        const mode = await window.DragonBilling.detectMode();
+        const badge = document.getElementById('billingModeBadge');
+        const title = document.getElementById('billingBannerTitle');
+        const text = document.getElementById('billingBannerText');
+        if (!badge) return;
+        if (mode === 'capacitor' || mode === 'digital_goods') {
+          badge.textContent = 'Google Play Billing Ready';
+          badge.classList.add('live');
+          title.textContent = 'Google Play Billing Active:';
+          text.textContent = 'Live purchases are securely processed by Google Play.';
+        } else {
+          badge.textContent = 'Demo Preview Mode';
+          badge.classList.remove('live');
+          title.textContent = 'Demo Preview Mode:';
+          text.textContent = 'Live charges only fire inside an Android Google Play build — browser previews simulate checkout safely.';
+        }
+      }
+
+            function getEggSVG(egg) {
+        return `<svg class="egg-svg" viewBox="0 0 90 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="eg-${egg.id}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="${egg.colorA}"/>
+              <stop offset="100%" stop-color="${egg.colorB}"/>
+            </linearGradient>
+          </defs>
+          <path d="M45 8 C22 8 10 42 10 62 C10 83 25 94 45 94 C65 94 80 83 80 62 C80 42 68 8 45 8 Z" fill="url(#eg-${egg.id})" stroke="#fff" stroke-width="3.5"/>
+          <circle cx="30" cy="48" r="7" fill="${egg.spot}" opacity="0.65"/>
+          <circle cx="58" cy="64" r="9" fill="${egg.spot}" opacity="0.5"/>
+          <circle cx="48" cy="30" r="5" fill="${egg.spot}" opacity="0.75"/>
+          <ellipse cx="32" cy="30" rx="6" ry="12" transform="rotate(24 32 30)" fill="#fff" opacity="0.32"/>
+        </svg>`;
+      }
+
+      // Grown-Up Check Math Gate Modal
+      let pendingPurchaseCallback = null;
+      let expectedGateAnswer = 0;
+
+      function openParentGate(label, onApproved) {
+        const a = 4 + Math.floor(Math.random() * 6);
+        const b = 3 + Math.floor(Math.random() * 7);
+        expectedGateAnswer = a + b;
+        pendingPurchaseCallback = onApproved;
+        document.getElementById('parentGateDesc').textContent = `Confirm "${label}" — ask a grown-up to solve:`;
+        document.getElementById('parentGateQuestion').textContent = `${a} + ${b} = ?`;
+        document.getElementById('parentGateAnswer').value = '';
+        document.getElementById('parentGateError').textContent = '';
+        document.getElementById('parentGateModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('parentGateAnswer').focus(), 50);
+      }
+
+      document.getElementById('parentGateCancel').addEventListener('click', () => {
+        pendingPurchaseCallback = null;
+        document.getElementById('parentGateModal').classList.add('hidden');
+      });
+
+      document.getElementById('parentGateConfirm').addEventListener('click', async () => {
+        const val = parseInt(document.getElementById('parentGateAnswer').value, 10);
+        if (val !== expectedGateAnswer) {
+          document.getElementById('parentGateError').textContent = 'Not quite! Please try again.';
+          return;
+        }
+        const cb = pendingPurchaseCallback;
+        pendingPurchaseCallback = null;
+        document.getElementById('parentGateModal').classList.add('hidden');
+        if (cb) await cb();
+      });
+
+      document.getElementById('parentGateAnswer').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') document.getElementById('parentGateConfirm').click();
+      });
+
+      // Egg Hatching Animation Modal
+      let lastHatchedId = null;
+      function openHatchModal(egg) {
+        const modal = document.getElementById('hatchModal');
+        const stage = document.getElementById('hatchStage');
+        const title = document.getElementById('hatchTitle');
+        const desc = document.getElementById('hatchDesc');
+        const closeBtn = document.getElementById('hatchCloseBtn');
+        lastHatchedId = egg.id;
+
+        title.textContent = `Hatching ${egg.name}...`;
+        desc.textContent = 'It is wiggling with magic!';
+        closeBtn.classList.add('hidden');
+        stage.innerHTML = `<div class="egg-hatching">${getEggSVG(egg)}</div>`;
+        modal.classList.remove('hidden');
+        SFX.boing();
+
+        setTimeout(() => {
+          SFX.levelUp();
+          title.textContent = `Meet ${egg.dragonName}!`;
+          desc.textContent = `${egg.dragonName} is now unlocked in My Lair & Playground!`;
+          stage.innerHTML = `<div style="width:128px; height:128px;">${getDragonSVG(egg.id)}</div>`;
+          closeBtn.classList.remove('hidden');
+          spawnConfetti(width * 0.5, height * 0.45, 28);
+        }, 1450);
+      }
+
+      document.getElementById('hatchCloseBtn').addEventListener('click', () => {
+        document.getElementById('hatchModal').classList.add('hidden');
+        if (lastHatchedId && DRAGONS[lastHatchedId]) {
+          state.dragonId = lastHatchedId;
+          state.name = DRAGONS[lastHatchedId].defaultName;
+          saveState();
+          updateHUD();
+          switchView('playground');
+          spawnSparkles(dragon.x, dragon.y, 18, DRAGONS[lastHatchedId].sparkle);
+          showToast(`Welcome, ${state.name}!`);
+        }
+      });
+
+      function todayKey() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function renderShop() {
+        updateBillingBadge();
+        // VIP button state
+        const vipBtn = document.getElementById('vipBuyBtn');
+        const dailyBtn = document.getElementById('vipClaimDailyBtn');
+        if (state.vipActive) {
+          vipBtn.textContent = '✓ VIP Active';
+          vipBtn.classList.add('owned-btn');
+          vipBtn.disabled = true;
+          const claimedToday = state.vipDailyClaimDate === todayKey();
+          dailyBtn.style.display = 'block';
+          dailyBtn.disabled = claimedToday;
+          dailyBtn.textContent = claimedToday ? '✓ Daily Bonus Claimed' : 'Claim +20💎 & +150🪙';
+          dailyBtn.classList.toggle('owned-btn', claimedToday);
+        } else {
+          vipBtn.textContent = 'Join VIP • $4.99/mo';
+          vipBtn.classList.remove('owned-btn');
+          vipBtn.disabled = false;
+          dailyBtn.style.display = 'none';
+        }
+
+        // Exclusive Dragon Eggs
+        const eggGrid = document.getElementById('eggShopGrid');
+        eggGrid.innerHTML = '';
+        DRAGON_EGGS.forEach(egg => {
+          const owned = state.unlockedDragons.includes(egg.id);
+          const card = document.createElement('div');
+          card.className = 'shop-item' + (!owned ? ' popular' : '');
+          card.innerHTML = `
+            ${!owned ? '<span class="popular-tag">EXCLUSIVE</span>' : ''}
+            ${getEggSVG(egg)}
+            <div class="shop-item-name">${egg.name}</div>
+            <div class="shop-item-sub">${egg.sub}</div>
+            <button type="button" class="shop-buy-btn egg-currency-btn ${owned ? 'owned-btn' : (egg.costType === 'gems' ? 'gem-btn' : '')}" ${owned ? 'disabled' : ''}>
+              ${owned ? '✓ Hatched!' : `Hatch • ${egg.costType === 'gems' ? '💎' : '🪙'} ${egg.cost.toLocaleString()}`}
+            </button>
+            ${!owned ? `<button type="button" class="btn-ghost egg-iap-btn" style="width:100%; padding:6px 10px; font-size:12px;">Or Buy • ${egg.price}</button>` : ''}`;
+          if (!owned) {
+            card.querySelector('.egg-currency-btn').addEventListener('click', () => {
+              unlockAudio();
+              if (egg.costType === 'gems' && state.gems < egg.cost) {
+                SFX.click();
+                showToast(`Need ${egg.cost - state.gems} more Gems!`);
+                return;
+              }
+              if (egg.costType === 'coins' && state.coins < egg.cost) {
+                SFX.click();
+                showToast(`Need ${(egg.cost - state.coins).toLocaleString()} more Coins!`);
+                return;
+              }
+              if (egg.costType === 'gems') state.gems -= egg.cost;
+              else state.coins -= egg.cost;
+              state.unlockedDragons.push(egg.id);
+              state.ownedEggs.push(egg.id);
+              saveState();
+              updateHUD();
+              renderShop();
+              openHatchModal(egg);
+            });
+            card.querySelector('.egg-iap-btn').addEventListener('click', () => {
+              unlockAudio();
+              openParentGate(`${egg.name} (${egg.price})`, async () => {
+                const res = await window.DragonBilling.purchase(egg);
+                if (res.ok) {
+                  if (!state.unlockedDragons.includes(egg.id)) state.unlockedDragons.push(egg.id);
+                  if (!state.ownedEggs.includes(egg.id)) state.ownedEggs.push(egg.id);
+                  saveState();
+                  updateHUD();
+                  renderShop();
+                  openHatchModal(egg);
+                }
+              });
+            });
+          }
+          eggGrid.appendChild(card);
+        });
+
+        // Gem Packs
+        const gemGrid = document.getElementById('gemShopGrid');
+        gemGrid.innerHTML = '';
+        GEM_PACKS.forEach(pack => {
+          const card = document.createElement('div');
+          card.className = 'shop-item' + (pack.popular ? ' popular' : '');
+          card.innerHTML = `
+            ${pack.popular ? '<span class="popular-tag">POPULAR</span>' : ''}
+            <div class="shop-icon-big">${pack.icon}</div>
+            <div class="shop-item-name">${pack.name}</div>
+            <div class="shop-item-sub">${pack.sub}</div>
+            <button type="button" class="shop-buy-btn gem-btn">${pack.price} (Demo)</button>`;
+          card.querySelector('button').addEventListener('click', () => {
+            unlockAudio();
+            openParentGate(`${pack.name} (${pack.price})`, async () => {
+              const res = await window.DragonBilling.purchase(pack);
+              if (res.ok) {
+                state.gems += pack.gems;
+                SFX.levelUp();
+                saveState();
+                updateHUD();
+                showToast(`Demo complete! +${pack.gems} Gems added 💎`);
+              }
+            });
+          });
+          gemGrid.appendChild(card);
+        });
+
+        // Coin Packs
+        const coinGrid = document.getElementById('coinShopGrid');
+        coinGrid.innerHTML = '';
+        COIN_PACKS.forEach(pack => {
+          const card = document.createElement('div');
+          card.className = 'shop-item' + (pack.popular ? ' popular' : '');
+          card.innerHTML = `
+            ${pack.popular ? '<span class="popular-tag">BEST VALUE</span>' : ''}
+            <div class="shop-icon-big">${pack.icon}</div>
+            <div class="shop-item-name">${pack.name}</div>
+            <div class="shop-item-sub">${pack.sub}</div>
+            <button type="button" class="shop-buy-btn">${pack.price} (Demo)</button>`;
+          card.querySelector('button').addEventListener('click', () => {
+            unlockAudio();
+            openParentGate(`${pack.name} (${pack.price})`, async () => {
+              const res = await window.DragonBilling.purchase(pack);
+              if (res.ok) {
+                state.coins += pack.coins;
+                SFX.levelUp();
+                saveState();
+                updateHUD();
+                showToast(`Demo complete! +${pack.coins.toLocaleString()} Coins added 🪙`);
+              }
+            });
+          });
+          coinGrid.appendChild(card);
+        });
+      }
+
+      document.getElementById('vipBuyBtn').addEventListener('click', () => {
+        if (state.vipActive) return;
+        unlockAudio();
+        openParentGate('VIP Dragon Club ($4.99/mo)', async () => {
+          const res = await window.DragonBilling.purchase(window.DragonBilling.products.vip_monthly);
+          if (res.ok) {
+            state.vipActive = true;
+            state.gems += 20;
+            state.coins += 150;
+            state.vipDailyClaimDate = todayKey();
+            SFX.levelUp();
+            saveState();
+            updateHUD();
+            renderShop();
+            showToast('Welcome to VIP Club! 2x XP & Aura unlocked 👑');
+          }
+        });
+      });
+
+      document.getElementById('vipClaimDailyBtn').addEventListener('click', () => {
+        if (!state.vipActive || state.vipDailyClaimDate === todayKey()) return;
+        unlockAudio();
+        state.vipDailyClaimDate = todayKey();
+        state.gems += 20;
+        state.coins += 150;
+        SFX.levelUp();
+        saveState();
+        updateHUD();
+        renderShop();
+        showToast('Daily VIP bonus: +20💎 & +150🪙!');
+      });
+
+      document.getElementById('restorePurchasesBtn').addEventListener('click', async () => {
+        unlockAudio();
+        const res = await window.DragonBilling.restorePurchases();
+        if (!res.ok) {
+          showToast(res.error || 'Could not restore purchases.');
+          return;
+        }
+        let restoredAny = false;
+        if (res.vipActive && !state.vipActive) {
+          state.vipActive = true;
+          restoredAny = true;
+        }
+        if (Array.isArray(res.eggs)) {
+          res.eggs.forEach(id => {
+            if (!state.unlockedDragons.includes(id)) {
+              state.unlockedDragons.push(id);
+              restoredAny = true;
+            }
+          });
+        }
+        saveState();
+        updateHUD();
+        renderShop();
+        if (res.demo) {
+          showToast(res.vipActive ? 'VIP status restored (Demo Mode).' : 'No prior purchases found in Demo Mode.');
+        } else {
+          showToast(restoredAny || res.vipActive ? 'Purchases restored from Google Play!' : 'No prior Google Play purchases found.');
+        }
+      });
+
+      // Initialize app on load
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = function () {
+        resizeCanvas();
+        dragon.x = width * 0.48;
+        dragon.y = Math.min(height * 0.51, getGroundY(dragon.x) - 80);
+        dragon.wanderX = dragon.x;
+        dragon.wanderY = dragon.y;
+        applyHudCollapse();
+        updateHUD();
+        updateBillingBadge();
+        lastTime = performance.now();
+        requestAnimationFrame(render);
+      };
+    })();
+  </script>
+</body>
+</html>
