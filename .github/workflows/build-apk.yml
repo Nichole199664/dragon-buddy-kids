@@ -35,20 +35,33 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Patch android/app/build.gradle (appId, versionCode, versionName)
+      - name: Patch android/app/build.gradle and variables.gradle (appId, versionCode 24, versionName 1.2.0, minSdk >= 24)
         run: |
           python3 - << 'EOF'
-          import re
+          import os, re
           path = "android/app/build.gradle"
           with open(path, "r") as f:
               text = f.read()
           text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "app.hercules.dragonbuddy856422"', text)
-          text = re.sub(r'versionCode\s+\d+', 'versionCode 13', text)
-          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.1.0"', text)
+          text = re.sub(r'versionCode\s+\d+', 'versionCode 24', text)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.0"', text)
           with open(path, "w") as f:
               f.write(text)
+
+          vpath = "android/variables.gradle"
+          if os.path.exists(vpath):
+              with open(vpath, "r") as f:
+                  vtext = f.read()
+              m = re.search(r'(minSdkVersion\s*=\s*)(\d+)', vtext)
+              if m and int(m.group(2)) < 24:
+                  vtext = re.sub(r'(minSdkVersion\s*=\s*)\d+', r'\g<1>24', vtext)
+                  with open(vpath, "w") as f:
+                      f.write(vtext)
           EOF
           grep -E "applicationId|versionCode|versionName" android/app/build.gradle
+          if [ -f "android/variables.gradle" ]; then
+            grep -E "minSdkVersion|compileSdkVersion|targetSdkVersion" android/variables.gradle
+          fi
 
       - name: Ensure Google Play BILLING permission is in AndroidManifest.xml
         run: |
