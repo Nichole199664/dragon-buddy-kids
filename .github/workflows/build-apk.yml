@@ -69,7 +69,7 @@ jobs:
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "Release signing secrets found — building PKCS12-signed AAB."
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/upload-keystore.p12
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/upload-keystore.p12
             ./gradlew bundleRelease \
               -Pandroid.injected.signing.store.type=PKCS12 \
               -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/upload-keystore.p12" \
