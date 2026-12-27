@@ -118,29 +118,68 @@ jobs:
           print(f"KEY_ALIAS len={ka_len} (raw={ka_raw}) ws_stripped={ka_ws} quotes_stripped={ka_q}")
           print(f"KEYSTORE_PASSWORD == KEY_PASSWORD: {ksp == kp}")
 
-          env = os.environ.copy()
-          env["KSP_CLEAN"] = ksp
-          kt = subprocess.run(
-              ["keytool", "-list", "-storetype", "PKCS12", "-keystore", ks_path, "-storepass:env", "KSP_CLEAN"],
-              env=env, capture_output=True, text=True
-          )
-          if kt.returncode != 0:
-              err = (kt.stderr or kt.stdout).strip().splitlines()
-              print("keytool pre-check: FAILED")
-              for line in err[:5]:
-                  print("keytool:", line)
+          store_pass = None
+          key_pass = None
+          kt_out = ""
+          used_slot = None
+
+          for label, candidate_pw, candidate_kp in (
+              ("KEYSTORE_PASSWORD", ksp, kp),
+              ("KEY_PASSWORD", kp, kp),
+          ):
+              if not candidate_pw:
+                  continue
+              env = os.environ.copy()
+              env["KSP_TRY"] = candidate_pw
+              kt = subprocess.run(
+                  ["keytool", "-list", "-storetype", "PKCS12", "-keystore", ks_path, "-storepass:env", "KSP_TRY"],
+                  env=env, capture_output=True, text=True
+              )
+              if kt.returncode == 0:
+                  store_pass = candidate_pw
+                  key_pass = candidate_kp
+                  kt_out = kt.stdout
+                  used_slot = label
+                  break
+              else:
+                  err = (kt.stderr or kt.stdout).strip().splitlines()
+                  print(f"keytool try {label}: FAILED ({err[0] if err else 'unknown error'})")
+
+          if not store_pass:
+              print("keytool pre-check: FAILED with both KEYSTORE_PASSWORD and KEY_PASSWORD")
               raise SystemExit(1)
-          print("keytool pre-check: SUCCESS")
-          alias_match = ka.lower() in kt.stdout.lower()
-          print(f"KEY_ALIAS matches entry in keystore: {alias_match}")
+
+          print(f"keytool pre-check: SUCCESS using {used_slot}")
+
+          entries = []
+          for line in kt_out.splitlines():
+              if "PrivateKeyEntry" in line:
+                  alias_name = line.split(",", 1)[0].strip()
+                  if alias_name:
+                      entries.append(alias_name)
+
+          selected_alias = ka
+          alias_matched = False
+          alias_auto_selected = False
+          for e in entries:
+              if e.lower() == ka.lower():
+                  selected_alias = e
+                  alias_matched = True
+                  break
+          if not alias_matched and len(entries) == 1:
+              selected_alias = entries[0]
+              alias_auto_selected = True
+              print(f"::add-mask::{selected_alias}")
+
+          print(f"private_key_entries={len(entries)} KEY_ALIAS_matched={alias_matched} alias_auto_selected={alias_auto_selected}")
 
           cmd = [
               "./gradlew", "bundleRelease",
               "-Pandroid.injected.signing.store.type=PKCS12",
               f"-Pandroid.injected.signing.store.file={ks_path}",
-              f"-Pandroid.injected.signing.store.password={ksp}",
-              f"-Pandroid.injected.signing.key.alias={ka}",
-              f"-Pandroid.injected.signing.key.password={kp}",
+              f"-Pandroid.injected.signing.store.password={store_pass}",
+              f"-Pandroid.injected.signing.key.alias={selected_alias}",
+              f"-Pandroid.injected.signing.key.password={key_pass}",
           ]
           res = subprocess.run(cmd)
           if res.returncode != 0:
