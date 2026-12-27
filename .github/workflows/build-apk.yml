@@ -70,12 +70,21 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "Release signing secrets found — building PKCS12-signed AAB."
             python3 - << 'EOF'
-          import base64, os, re
+          import base64, os, re, subprocess
+
+          def clean_val(v):
+              raw_len = len(v)
+              s = v.strip()
+              ws_stripped = (len(s) != raw_len)
+              q_stripped = False
+              if len(s) >= 2 and ((s[0] == '"' and s[-1] == '"') or (s[0] == "'" and s[-1] == "'")):
+                  s = s[1:-1].strip()
+                  q_stripped = True
+              return s, raw_len, len(s), ws_stripped, q_stripped
+
           raw = os.environ.get("ANDROID_KEYSTORE_BASE64", "")
           candidates = []
-          # 1) Long contiguous base64 runs (handles single-line or label-prefixed lines)
           candidates.extend(re.findall(r"[A-Za-z0-9+/=]{500,}", raw))
-          # 2) Consecutive base64-only lines (handles line-wrapped blocks)
           buf = []
           for line in raw.splitlines():
               s = line.strip()
@@ -91,16 +100,52 @@ jobs:
               raise SystemExit("No base64 keystore block found in ANDROID_KEYSTORE_BASE64 secret.")
           b64 = max(candidates, key=len)
           data = base64.b64decode(b64, validate=True)
-          with open("app/upload-keystore.p12", "wb") as f:
+          ks_path = os.path.join(os.environ["GITHUB_WORKSPACE"], "android", "app", "upload-keystore.p12")
+          with open(ks_path, "wb") as f:
               f.write(data)
           print(f"Extracted base64 length: {len(b64)}, decoded bytes: {len(data)}")
+
+          ksp, ksp_raw, ksp_len, ksp_ws, ksp_q = clean_val(os.environ.get("KEYSTORE_PASSWORD", ""))
+          kp, kp_raw, kp_len, kp_ws, kp_q = clean_val(os.environ.get("KEY_PASSWORD", ""))
+          ka, ka_raw, ka_len, ka_ws, ka_q = clean_val(os.environ.get("KEY_ALIAS", ""))
+
+          for val in (ksp, kp, ka):
+              if val:
+                  print(f"::add-mask::{val}")
+
+          print(f"KEYSTORE_PASSWORD len={ksp_len} (raw={ksp_raw}) ws_stripped={ksp_ws} quotes_stripped={ksp_q}")
+          print(f"KEY_PASSWORD len={kp_len} (raw={kp_raw}) ws_stripped={kp_ws} quotes_stripped={kp_q}")
+          print(f"KEY_ALIAS len={ka_len} (raw={ka_raw}) ws_stripped={ka_ws} quotes_stripped={ka_q}")
+          print(f"KEYSTORE_PASSWORD == KEY_PASSWORD: {ksp == kp}")
+
+          env = os.environ.copy()
+          env["KSP_CLEAN"] = ksp
+          kt = subprocess.run(
+              ["keytool", "-list", "-storetype", "PKCS12", "-keystore", ks_path, "-storepass:env", "KSP_CLEAN"],
+              env=env, capture_output=True, text=True
+          )
+          if kt.returncode != 0:
+              err = (kt.stderr or kt.stdout).strip().splitlines()
+              print("keytool pre-check: FAILED")
+              for line in err[:5]:
+                  print("keytool:", line)
+              raise SystemExit(1)
+          print("keytool pre-check: SUCCESS")
+          alias_match = ka.lower() in kt.stdout.lower()
+          print(f"KEY_ALIAS matches entry in keystore: {alias_match}")
+
+          cmd = [
+              "./gradlew", "bundleRelease",
+              "-Pandroid.injected.signing.store.type=PKCS12",
+              f"-Pandroid.injected.signing.store.file={ks_path}",
+              f"-Pandroid.injected.signing.store.password={ksp}",
+              f"-Pandroid.injected.signing.key.alias={ka}",
+              f"-Pandroid.injected.signing.key.password={kp}",
+          ]
+          res = subprocess.run(cmd)
+          if res.returncode != 0:
+              raise SystemExit(res.returncode)
           EOF
-            ./gradlew bundleRelease \
-              -Pandroid.injected.signing.store.type=PKCS12 \
-              -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/upload-keystore.p12" \
-              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
           else
             echo "::notice::Signing secrets (ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are not set yet — building unsigned release AAB."
             ./gradlew bundleRelease
