@@ -62,8 +62,6 @@ jobs:
         working-directory: android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE_64 }}
-          HAS_CHECK_NO_US: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-          HAS_CHECK_WITH_US: ${{ secrets.ANDROID_KEYSTORE_BASE_64 != '' }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -71,22 +69,32 @@ jobs:
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "Release signing secrets found — building PKCS12-signed AAB."
-            echo "Secret present ANDROID_KEYSTORE_BASE64: $HAS_CHECK_NO_US"
-            echo "Secret present ANDROID_KEYSTORE_BASE_64: $HAS_CHECK_WITH_US"
             python3 - << 'EOF'
-          import os, re
+          import base64, os, re
           raw = os.environ.get("ANDROID_KEYSTORE_BASE64", "")
-          cleaned = re.sub(r"\s+", "", raw)
-          invalid = re.findall(r"[^A-Za-z0-9+/=]", cleaned)
-          print("raw_len:", len(raw), "cleaned_len:", len(cleaned), "mod4:", len(cleaned) % 4)
-          print("invalid_char_count:", len(invalid))
-          print("has_quotes:", ("\"" in cleaned) or ("'" in cleaned))
-          print("has_dash:", "-" in cleaned, "has_underscore:", "_" in cleaned)
-          print("has_colon:", ":" in cleaned, "has_comma:", "," in cleaned)
-          print("has_eq_trailing:", cleaned.endswith("="), "eq_count:", cleaned.count("="))
-          print("has_non_ascii:", any(ord(c) > 127 for c in cleaned))
+          candidates = []
+          # 1) Long contiguous base64 runs (handles single-line or label-prefixed lines)
+          candidates.extend(re.findall(r"[A-Za-z0-9+/=]{500,}", raw))
+          # 2) Consecutive base64-only lines (handles line-wrapped blocks)
+          buf = []
+          for line in raw.splitlines():
+              s = line.strip()
+              if s and re.fullmatch(r"[A-Za-z0-9+/=]+", s) and (len(s) >= 20 or (buf and s.endswith("="))):
+                  buf.append(s)
+              else:
+                  if buf:
+                      candidates.append("".join(buf))
+                      buf = []
+          if buf:
+              candidates.append("".join(buf))
+          if not candidates:
+              raise SystemExit("No base64 keystore block found in ANDROID_KEYSTORE_BASE64 secret.")
+          b64 = max(candidates, key=len)
+          data = base64.b64decode(b64, validate=True)
+          with open("app/upload-keystore.p12", "wb") as f:
+              f.write(data)
+          print(f"Extracted base64 length: {len(b64)}, decoded bytes: {len(data)}")
           EOF
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/upload-keystore.p12
             ./gradlew bundleRelease \
               -Pandroid.injected.signing.store.type=PKCS12 \
               -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/upload-keystore.p12" \
