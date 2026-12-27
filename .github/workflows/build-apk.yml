@@ -58,7 +58,7 @@ jobs:
           fi
           cat "$MANIFEST"
 
-      - name: Build Release AAB (signed if secrets configured, otherwise unsigned)
+      - name: Build Release AAB (signed with PKCS12 if secrets configured, otherwise unsigned)
         working-directory: android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -68,10 +68,11 @@ jobs:
         run: |
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "Release signing secrets found — building signed AAB."
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+            echo "Release signing secrets found — building PKCS12-signed AAB."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/upload-keystore.p12
             ./gradlew bundleRelease \
-              -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/release-keystore.jks" \
+              -Pandroid.injected.signing.store.type=PKCS12 \
+              -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/upload-keystore.p12" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
@@ -82,7 +83,7 @@ jobs:
 
       - name: Clean up temporary keystore
         if: always()
-        run: rm -f android/app/release-keystore.jks
+        run: rm -f android/app/upload-keystore.p12
 
       - name: Upload Release AAB artifact
         uses: actions/upload-artifact@v4
