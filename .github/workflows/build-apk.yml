@@ -1,4 +1,4 @@
-name: Build Dragon Buddy Kids APK
+name: Build Dragon Buddy Release AAB
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-apk:
+  build-release-aab:
     runs-on: ubuntu-latest
 
     steps:
@@ -35,6 +35,21 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Patch android/app/build.gradle (appId, versionCode, versionName)
+        run: |
+          python3 - << 'EOF'
+          import re
+          path = "android/app/build.gradle"
+          with open(path, "r") as f:
+              text = f.read()
+          text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "app.hercules.dragonbuddy856422"', text)
+          text = re.sub(r'versionCode\s+\d+', 'versionCode 13', text)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.1.0"', text)
+          with open(path, "w") as f:
+              f.write(text)
+          EOF
+          grep -E "applicationId|versionCode|versionName" android/app/build.gradle
+
       - name: Ensure Google Play BILLING permission is in AndroidManifest.xml
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
@@ -43,14 +58,34 @@ jobs:
           fi
           cat "$MANIFEST"
 
-      - name: Build Debug APK
+      - name: Build Release AAB (signed if secrets configured, otherwise unsigned)
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets found — building signed AAB."
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release-keystore.jks
+            ./gradlew bundleRelease \
+              -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/android/app/release-keystore.jks" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          else
+            echo "::notice::Signing secrets (ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) are not set yet — building unsigned release AAB."
+            ./gradlew bundleRelease
+          fi
 
-      - name: Upload APK artifact
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f android/app/release-keystore.jks
+
+      - name: Upload Release AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Dragon-Buddy-Kids-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Dragon-Buddy-Release-AAB
+          path: android/app/build/outputs/bundle/release/*.aab
