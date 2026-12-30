@@ -27,6 +27,30 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
+      - name: Inject RevenueCat public key config & wire dragon-billing.js
+        env:
+          REVENUECAT_GOOGLE_API_KEY: ${{ secrets.REVENUECAT_GOOGLE_API_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import json, os
+          key = (os.environ.get("REVENUECAT_GOOGLE_API_KEY") or "").strip()
+          print(f"REVENUECAT_GOOGLE_API_KEY configured: {bool(key and key.startswith('goog_'))}")
+          with open("www/billing-config.js", "w") as f:
+              f.write("window.DRAGON_BILLING_CONFIG = " + json.dumps({"revenueCatGoogleApiKey": key}) + ";\n")
+
+          index_path = "www/index.html"
+          with open(index_path, "r", encoding="utf-8") as f:
+              html = f.read()
+          inject = '<script src="billing-config.js"></script>\n<script src="dragon-billing.js"></script>\n'
+          if "dragon-billing.js" not in html:
+              html = html.replace("</body>", inject + "</body>", 1)
+          # Ensure toast wording does not say "Demo complete!" for real Google Play purchases
+          html = html.replace("Demo complete! +${pack.gems} Gems added 💎", "+${pack.gems} Gems added 💎")
+          html = html.replace("Demo complete! +${pack.coins.toLocaleString()} Coins added 🪙", "+${pack.coins.toLocaleString()} Coins added 🪙")
+          with open(index_path, "w", encoding="utf-8") as f:
+              f.write(html)
+          EOF
+
       - name: Generate Android Capacitor project
         run: |
           if [ ! -d "android/gradlew" ] && [ ! -f "android/gradlew" ]; then
@@ -35,7 +59,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Patch Android project (API 36, Billing 8.0.0, AGP 8.9.1, Gradle 8.11.1, versionCode 25)
+      - name: Patch Android project (API 36, Billing 8.0.0, AGP 8.9.1, Gradle 8.11.1, versionCode 26)
         run: |
           python3 - << 'EOF'
           import os, re
@@ -45,8 +69,8 @@ jobs:
           with open(path, "r") as f:
               text = f.read()
           text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "app.hercules.dragonbuddy856422"', text)
-          text = re.sub(r'versionCode\s+\d+', 'versionCode 25', text)
-          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.1"', text)
+          text = re.sub(r'versionCode\s+\d+', 'versionCode 26', text)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.2"', text)
           if "com.android.billingclient:billing:" not in text:
               text = re.sub(
                   r'(dependencies\s*\{)',
@@ -119,6 +143,7 @@ jobs:
           if ! grep -q "com.android.vending.BILLING" "$MANIFEST"; then
             sed -i 's|</manifest>|    <uses-permission android:name="com.android.vending.BILLING" />\n</manifest>|' "$MANIFEST"
           fi
+          sed -i 's/android:launchMode="singleTask"/android:launchMode="singleTop"/g' "$MANIFEST"
           cat "$MANIFEST"
 
       - name: Build Release AAB (signed with PKCS12 if secrets configured, otherwise unsigned)
