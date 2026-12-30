@@ -2,14 +2,15 @@
  * Live Google Play Billing adapter for Dragon Buddy
  * Capacitor 7 + @revenuecat/purchases-capacitor@11.3.3 (Play Billing Library 8.0.0)
  *
- * Guarantees:
- * - Never grants paid items for free on native Android.
- * - Never fails silently: uses a self-contained high-z-index on-screen toast so every
- *   error, cancel, timeout, or missing product is visibly shown on the phone.
+ * Subscription IDs: vip_dragon_club_monthly:1 (base plan :1) / vip_dragon_club_monthly
+ * RevenueCat entitlement: app_hercules_dragonbuddy856422_pro
+ * One-time SKUs: gems_50, gems_250, gems_700, coins_500, coins_2000, coins_6000, egg_nebula, egg_solaris, egg_sakura
  */
 (function () {
   const ORIGINAL_BILLING = window.DragonBilling || {};
   const PRODUCTS = ORIGINAL_BILLING.products || {};
+  const VIP_ENTITLEMENT_ID = 'app_hercules_dragonbuddy856422_pro';
+  const VIP_SUB_IDS = ['vip_dragon_club_monthly:1', 'vip_dragon_club_monthly'];
 
   function getApiKey() {
     const k = (window.DRAGON_BILLING_CONFIG && window.DRAGON_BILLING_CONFIG.revenueCatGoogleApiKey) || '';
@@ -26,6 +27,40 @@
 
   function getPurchasesPlugin() {
     return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases) || null;
+  }
+
+  function getCandidateSkus(product) {
+    if (product.type === 'subscription' || product.sku === 'vip_dragon_club_monthly') {
+      return VIP_SUB_IDS.slice();
+    }
+    return [product.sku];
+  }
+
+  function matchStoreProduct(storeProducts, candidateSkus, isSub) {
+    if (!Array.isArray(storeProducts) || storeProducts.length === 0) return null;
+    for (const id of candidateSkus) {
+      const exact = storeProducts.find((p) => p && p.identifier === id);
+      if (exact) return exact;
+    }
+    if (isSub) {
+      const prefixed = storeProducts.find(
+        (p) => p && typeof p.identifier === 'string' && p.identifier.startsWith('vip_dragon_club_monthly:')
+      );
+      if (prefixed) return prefixed;
+    }
+    return storeProducts[0];
+  }
+
+  function isVipActiveFromInfo(info) {
+    if (!info) return false;
+    const activeEnt = (info.entitlements && info.entitlements.active) || {};
+    if (activeEnt[VIP_ENTITLEMENT_ID] || activeEnt.vip || activeEnt.vip_dragon_club_monthly) {
+      return true;
+    }
+    const activeSubs = Array.isArray(info.activeSubscriptions) ? info.activeSubscriptions : [];
+    return activeSubs.some(
+      (s) => s === 'vip_dragon_club_monthly:1' || s === 'vip_dragon_club_monthly' || (typeof s === 'string' && s.startsWith('vip_dragon_club_monthly:'))
+    );
   }
 
   // Self-contained visible toast (works even if index.html's showToast is inside an IIFE)
@@ -236,25 +271,28 @@
 
           showVisibleToast('Opening Google Play for ' + (product.name || product.sku) + '...', false);
 
-          const rcType = product.type === 'subscription' ? 'SUBSCRIPTION' : 'NON_SUBSCRIPTION';
+          const isSub = product.type === 'subscription' || product.sku === 'vip_dragon_club_monthly';
+          const rcType = isSub ? 'SUBSCRIPTION' : 'NON_SUBSCRIPTION';
+          const candidateSkus = getCandidateSkus(product);
+
           let fetched;
           try {
             fetched = await withTimeout(
-              Purchases.getProducts({ productIdentifiers: [product.sku], type: rcType }),
+              Purchases.getProducts({ productIdentifiers: candidateSkus, type: rcType }),
               15000,
-              'Loading product "' + product.sku + '"'
+              'Loading product "' + candidateSkus.join(' / ') + '"'
             );
           } catch (err) {
-            const msg = 'Could not load "' + product.sku + '" from Google Play: ' + formatRcError(err);
+            const msg = 'Could not load "' + candidateSkus.join(' / ') + '" from Google Play: ' + formatRcError(err);
             showVisibleToast(msg, true);
             return { ok: false, error: msg };
           }
 
           const storeProducts = (fetched && fetched.products) || [];
-          const storeProduct = storeProducts.find((p) => p && p.identifier === product.sku) || storeProducts[0];
+          const storeProduct = matchStoreProduct(storeProducts, candidateSkus, isSub);
 
           if (!storeProduct) {
-            const msg = 'Google Play returned 0 products for "' + product.sku + '" (' + rcType + '). Make sure it is Active in Play Console, installed from a Play testing track, and linked in RevenueCat.';
+            const msg = 'Google Play returned 0 products for "' + candidateSkus.join(' / ') + '" (' + rcType + '). Make sure it is Active in Play Console, installed from a Play testing track, and linked in RevenueCat.';
             showVisibleToast(msg, true);
             return { ok: false, error: msg };
           }
@@ -278,18 +316,13 @@
               // Purchase already completed; keep info as {}
             }
           }
-          const entitlements = (info && info.entitlements && info.entitlements.active) || {};
           showVisibleToast('Purchase complete! Thank you!', false);
           return {
             ok: true,
             demo: false,
             source: 'capacitor',
-            sku: product.sku,
-            vipActive: Boolean(
-              entitlements.vip ||
-              entitlements.vip_dragon_club_monthly ||
-              (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')
-            ),
+            sku: storeProduct.identifier || product.sku,
+            vipActive: isVipActiveFromInfo(info),
             raw: result
           };
         }
@@ -358,11 +391,7 @@
               restoredEggs.push(e.id);
             }
           });
-          const vipActive = Boolean(
-            active.vip ||
-            active.vip_dragon_club_monthly ||
-            (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')
-          );
+          const vipActive = isVipActiveFromInfo(info);
           showVisibleToast(vipActive || restoredEggs.length ? 'Purchases restored from Google Play!' : 'No prior Google Play purchases found.', false);
           return { ok: true, demo: false, source: 'capacitor', vipActive, eggs: restoredEggs };
         }
@@ -372,7 +401,7 @@
           let vipActive = false;
           const restoredEggs = [];
           for (const p of purchases) {
-            if (p.itemId === 'vip_dragon_club_monthly') vipActive = true;
+            if (p.itemId === 'vip_dragon_club_monthly' || p.itemId === 'vip_dragon_club_monthly:1') vipActive = true;
             const matchEgg = (PRODUCTS.eggs || []).find((e) => e.sku === p.itemId);
             if (matchEgg) restoredEggs.push(matchEgg.id);
           }
