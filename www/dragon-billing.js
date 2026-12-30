@@ -1,6 +1,11 @@
 /*
- * Live Google Play Billing adapter for Dragon Buddy (Capacitor 7 + RevenueCat 11.3.2 / Play Billing Library 8.0.0).
- * Replaces demo/mock fallbacks on native Android so paid items are NEVER granted without a real Google Play purchase.
+ * Live Google Play Billing adapter for Dragon Buddy
+ * Capacitor 7 + @revenuecat/purchases-capacitor@11.3.3 (Play Billing Library 8.0.0)
+ *
+ * Guarantees:
+ * - Never grants paid items for free on native Android.
+ * - Never fails silently: uses a self-contained high-z-index on-screen toast so every
+ *   error, cancel, timeout, or missing product is visibly shown on the phone.
  */
 (function () {
   const ORIGINAL_BILLING = window.DragonBilling || {};
@@ -12,21 +17,83 @@
   }
 
   function isNativeAndroid() {
-    return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    return Boolean(
+      window.Capacitor &&
+      typeof window.Capacitor.isNativePlatform === 'function' &&
+      window.Capacitor.isNativePlatform()
+    );
   }
 
   function getPurchasesPlugin() {
     return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases) || null;
   }
 
-  function showUserToast(msg) {
-    if (typeof window.showToast === 'function') {
-      window.showToast(msg);
-    } else if (typeof showToast === 'function') {
-      showToast(msg);
-    } else {
-      console.warn('[DragonBilling]', msg);
+  // Self-contained visible toast (works even if index.html's showToast is inside an IIFE)
+  let toastTimer = null;
+  function showVisibleToast(msg, isError) {
+    try {
+      if (isError) console.error('[DragonBilling]', msg);
+      else console.log('[DragonBilling]', msg);
+
+      let el = document.getElementById('dragonBillingToast');
+      if (!el && document.body) {
+        el = document.createElement('div');
+        el.id = 'dragonBillingToast';
+        el.style.cssText = [
+          'position:fixed',
+          'left:16px',
+          'right:16px',
+          'bottom:24px',
+          'z-index:2147483647',
+          'padding:14px 16px',
+          'border-radius:14px',
+          'font-family:system-ui,-apple-system,sans-serif',
+          'font-size:14px',
+          'font-weight:600',
+          'line-height:1.35',
+          'text-align:center',
+          'color:#fff',
+          'box-shadow:0 10px 30px rgba(0,0,0,0.45)',
+          'pointer-events:auto',
+          'word-break:break-word',
+          'transition:opacity 0.2s ease'
+        ].join(';');
+        el.addEventListener('click', () => { el.style.display = 'none'; });
+        document.body.appendChild(el);
+      }
+      if (el) {
+        el.style.background = isError ? 'rgba(185,28,28,0.96)' : 'rgba(15,23,42,0.95)';
+        el.style.border = isError ? '1px solid rgba(252,165,165,0.6)' : '1px solid rgba(148,163,184,0.35)';
+        el.textContent = String(msg || 'Billing status update');
+        el.style.display = 'block';
+        el.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (el) el.style.display = 'none';
+        }, isError ? 7000 : 4000);
+      }
+    } catch (e) {
+      // Fallback never throws
     }
+  }
+
+  function withTimeout(promise, ms, label) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + ' timed out after ' + Math.round(ms / 1000) + 's.')), ms);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
+
+  function formatRcError(err) {
+    if (!err) return 'Unknown error';
+    const parts = [];
+    if (err.code !== undefined && err.code !== null && err.code !== '') parts.push('code=' + err.code);
+    if (err.message) parts.push(err.message);
+    if (err.underlyingErrorMessage && err.underlyingErrorMessage !== err.message) {
+      parts.push(err.underlyingErrorMessage);
+    }
+    return parts.join(' | ') || String(err);
   }
 
   function stripDemoLabelsForLive() {
@@ -39,13 +106,14 @@
     if (pgConfirm && pgConfirm.textContent && pgConfirm.textContent.includes('(Demo)')) {
       pgConfirm.textContent = 'Confirm Purchase';
     }
-    const pgNote = document.querySelector('#parentGateModal p + div, .parent-gate-demo-note');
-    if (pgNote && /Demo\s*\/\s*Test Mode/i.test(pgNote.textContent || '')) {
-      pgNote.textContent = 'Real purchases are processed securely by Google Play.';
-    }
+    document.querySelectorAll('#parentGateModal *').forEach((node) => {
+      if (node.children.length === 0 && node.textContent && /Demo\s*\/\s*Test Mode/i.test(node.textContent)) {
+        node.textContent = 'Real purchases are processed securely by Google Play.';
+      }
+    });
   }
 
-  function updateLiveBillingBanner(mode) {
+  function updateLiveBillingBanner(mode, detail) {
     const badge = document.getElementById('billingModeBadge');
     const title = document.getElementById('billingBannerTitle');
     const text = document.getElementById('billingBannerText');
@@ -58,10 +126,10 @@
       text.textContent = 'Purchases are securely processed by Google Play.';
       stripDemoLabelsForLive();
     } else if (mode === 'unconfigured') {
-      badge.textContent = 'Billing Key Missing';
+      badge.textContent = 'Billing Error';
       badge.classList.remove('live');
-      title.textContent = 'Billing Setup Required:';
-      text.textContent = 'Add REVENUECAT_GOOGLE_API_KEY in GitHub Secrets and rebuild to enable live Google Play purchases. Items will not unlock for free on Android.';
+      title.textContent = 'Google Play Billing Unavailable:';
+      text.textContent = detail || 'Check REVENUECAT_GOOGLE_API_KEY and Google Play Console setup.';
       stripDemoLabelsForLive();
     } else {
       badge.textContent = 'Demo Preview Mode';
@@ -82,18 +150,22 @@
       if (this.configured) return { ok: true };
       const Purchases = getPurchasesPlugin();
       const apiKey = getApiKey();
+
       if (!Purchases) {
-        return { ok: false, error: 'Purchases plugin is not available in this build.' };
+        return { ok: false, error: 'Capacitor Purchases plugin missing in this build.' };
       }
-      if (!apiKey || !apiKey.startsWith('goog_')) {
-        return { ok: false, error: 'Google Play Billing is not configured yet (missing REVENUECAT_GOOGLE_API_KEY).' };
+      if (!apiKey) {
+        return { ok: false, error: 'REVENUECAT_GOOGLE_API_KEY is empty in billing-config.js.' };
+      }
+      if (!apiKey.startsWith('goog_')) {
+        return { ok: false, error: 'REVENUECAT_GOOGLE_API_KEY must start with "goog_".' };
       }
       try {
-        await Purchases.configure({ apiKey });
+        await withTimeout(Purchases.configure({ apiKey }), 15000, 'Purchases.configure');
         this.configured = true;
         return { ok: true };
       } catch (err) {
-        return { ok: false, error: err?.message || 'Failed to initialize Google Play Billing.' };
+        return { ok: false, error: 'RevenueCat configure failed: ' + formatRcError(err) };
       }
     },
 
@@ -101,7 +173,7 @@
       if (isNativeAndroid()) {
         const cfg = await this.ensureConfigured();
         this.mode = cfg.ok ? 'capacitor' : 'unconfigured';
-        updateLiveBillingBanner(this.mode);
+        updateLiveBillingBanner(this.mode, cfg.error);
         return this.mode;
       }
 
@@ -138,128 +210,164 @@
     },
 
     async purchase(product) {
-      await this.detectMode();
+      try {
+        if (!product || !product.sku) {
+          const msg = 'Billing error: missing product SKU.';
+          showVisibleToast(msg, true);
+          return { ok: false, error: msg };
+        }
 
-      if (this.mode === 'unconfigured') {
-        const msg = 'Google Play Billing is not configured yet (missing REVENUECAT_GOOGLE_API_KEY).';
-        showUserToast(msg);
-        return { ok: false, unconfigured: true, cancelled: false, error: msg };
-      }
+        await this.detectMode();
 
-      if (this.mode === 'capacitor') {
-        const Purchases = getPurchasesPlugin();
-        try {
+        if (this.mode === 'unconfigured') {
           const cfg = await this.ensureConfigured();
-          if (!cfg.ok) {
-            showUserToast(cfg.error);
-            return { ok: false, unconfigured: true, cancelled: false, error: cfg.error };
+          const msg = cfg.error || 'Google Play Billing is not configured.';
+          showVisibleToast(msg, true);
+          return { ok: false, unconfigured: true, cancelled: false, error: msg };
+        }
+
+        if (this.mode === 'capacitor') {
+          const Purchases = getPurchasesPlugin();
+          if (!Purchases) {
+            const msg = 'Capacitor Purchases plugin is not loaded.';
+            showVisibleToast(msg, true);
+            return { ok: false, error: msg };
           }
+
+          showVisibleToast('Opening Google Play for ' + (product.name || product.sku) + '...', false);
 
           const rcType = product.type === 'subscription' ? 'SUBSCRIPTION' : 'NON_SUBSCRIPTION';
-          const fetched = await Purchases.getProducts({
-            productIdentifiers: [product.sku],
-            type: rcType
-          });
-          const storeProducts = (fetched && fetched.products) || [];
-          const storeProduct = storeProducts.find((p) => p.identifier === product.sku) || storeProducts[0];
-
-          if (!storeProduct) {
-            const msg = `Product "${product.sku}" not found in Google Play. Verify it is active in Play Console and RevenueCat.`;
-            showUserToast(msg);
-            return { ok: false, cancelled: false, error: msg };
+          let fetched;
+          try {
+            fetched = await withTimeout(
+              Purchases.getProducts({ productIdentifiers: [product.sku], type: rcType }),
+              15000,
+              'Loading product "' + product.sku + '"'
+            );
+          } catch (err) {
+            const msg = 'Could not load "' + product.sku + '" from Google Play: ' + formatRcError(err);
+            showVisibleToast(msg, true);
+            return { ok: false, error: msg };
           }
 
-          const result = await Purchases.purchaseStoreProduct({ product: storeProduct });
-          const info = (result && result.customerInfo) || (await Purchases.getCustomerInfo()).customerInfo || {};
+          const storeProducts = (fetched && fetched.products) || [];
+          const storeProduct = storeProducts.find((p) => p && p.identifier === product.sku) || storeProducts[0];
+
+          if (!storeProduct) {
+            const msg = 'Google Play returned 0 products for "' + product.sku + '" (' + rcType + '). Make sure it is Active in Play Console, installed from a Play testing track, and linked in RevenueCat.';
+            showVisibleToast(msg, true);
+            return { ok: false, error: msg };
+          }
+
+          let result;
+          try {
+            result = await Purchases.purchaseStoreProduct({ product: storeProduct });
+          } catch (err) {
+            const cancelled = Boolean(err && (err.userCancelled || String(err.code) === '1' || /cancel/i.test(err.message || '')));
+            const msg = cancelled ? 'Purchase cancelled.' : ('Google Play purchase failed: ' + formatRcError(err));
+            showVisibleToast(msg, !cancelled);
+            return { ok: false, cancelled, error: msg };
+          }
+
+          let info = (result && result.customerInfo) || {};
+          if (!info || !info.entitlements) {
+            try {
+              const ci = await withTimeout(Purchases.getCustomerInfo(), 10000, 'getCustomerInfo');
+              info = (ci && ci.customerInfo) || ci || {};
+            } catch (e) {
+              // Purchase already completed; keep info as {}
+            }
+          }
           const entitlements = (info && info.entitlements && info.entitlements.active) || {};
+          showVisibleToast('Purchase complete! Thank you!', false);
           return {
             ok: true,
             demo: false,
             source: 'capacitor',
             sku: product.sku,
-            vipActive: Boolean(entitlements.vip || entitlements.vip_dragon_club_monthly || (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')),
+            vipActive: Boolean(
+              entitlements.vip ||
+              entitlements.vip_dragon_club_monthly ||
+              (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')
+            ),
             raw: result
           };
-        } catch (err) {
-          const cancelled = Boolean(err && err.userCancelled);
-          const msg = cancelled ? 'Purchase cancelled.' : ((err && err.message) || 'Google Play purchase failed.');
-          showUserToast(msg);
-          return { ok: false, cancelled, error: msg };
         }
-      }
 
-      if (this.mode === 'digital_goods' && this.dgService && typeof window.PaymentRequest === 'function') {
-        try {
-          const details = await this.dgService.getDetails([product.sku]);
-          const item = Array.isArray(details) && details[0] ? details[0] : null;
-          const request = new PaymentRequest(
-            [{ supportedMethods: this.PLAY_BILLING_METHOD, data: { sku: product.sku } }],
-            {
-              total: {
-                label: (item && item.title) || product.name || product.sku,
-                amount: {
-                  currency: (item && item.price && item.price.currency) || 'USD',
-                  value: (item && item.price && item.price.value) || product.amount || '0.99'
+        if (this.mode === 'digital_goods' && this.dgService && typeof window.PaymentRequest === 'function') {
+          try {
+            const details = await this.dgService.getDetails([product.sku]);
+            const item = Array.isArray(details) && details[0] ? details[0] : null;
+            const request = new PaymentRequest(
+              [{ supportedMethods: this.PLAY_BILLING_METHOD, data: { sku: product.sku } }],
+              {
+                total: {
+                  label: (item && item.title) || product.name || product.sku,
+                  amount: {
+                    currency: (item && item.price && item.price.currency) || 'USD',
+                    value: (item && item.price && item.price.value) || product.amount || '0.99'
+                  }
                 }
               }
+            );
+            const response = await request.show();
+            const purchaseToken = (response && response.details && response.details.purchaseToken) || '';
+            await this.verifyPurchaseWithBackend(purchaseToken, product.sku);
+            if (product.type === 'consumable' && typeof this.dgService.consume === 'function' && purchaseToken) {
+              await this.dgService.consume(purchaseToken);
             }
-          );
-          const response = await request.show();
-          const purchaseToken = (response && response.details && response.details.purchaseToken) || '';
-          await this.verifyPurchaseWithBackend(purchaseToken, product.sku);
-          if (product.type === 'consumable' && typeof this.dgService.consume === 'function' && purchaseToken) {
-            await this.dgService.consume(purchaseToken);
+            await response.complete('success');
+            showVisibleToast('Purchase complete! Thank you!', false);
+            return { ok: true, demo: false, source: 'digital_goods', sku: product.sku, purchaseToken };
+          } catch (err) {
+            const msg = 'Payment cancelled: ' + formatRcError(err);
+            showVisibleToast(msg, false);
+            return { ok: false, cancelled: true, error: msg };
           }
-          await response.complete('success');
-          return { ok: true, demo: false, source: 'digital_goods', sku: product.sku, purchaseToken };
-        } catch (err) {
-          const msg = (err && err.message) || 'Payment cancelled.';
-          showUserToast(msg);
-          return { ok: false, cancelled: true, error: msg };
         }
-      }
 
-      // Browser-only demo preview (never reached on native Android)
-      await new Promise((r) => setTimeout(r, 220));
-      return { ok: true, demo: true, source: 'demo', sku: product.sku };
+        // Browser-only demo preview (never reached on native Android)
+        await new Promise((r) => setTimeout(r, 220));
+        return { ok: true, demo: true, source: 'demo', sku: product.sku };
+      } catch (outerErr) {
+        const msg = 'Unexpected billing error: ' + formatRcError(outerErr);
+        showVisibleToast(msg, true);
+        return { ok: false, error: msg };
+      }
     },
 
     async restorePurchases() {
-      await this.detectMode();
+      try {
+        await this.detectMode();
 
-      if (this.mode === 'unconfigured') {
-        return { ok: false, error: 'Google Play Billing is not configured yet (missing REVENUECAT_GOOGLE_API_KEY).' };
-      }
-
-      if (this.mode === 'capacitor') {
-        try {
+        if (this.mode === 'unconfigured') {
           const cfg = await this.ensureConfigured();
-          if (!cfg.ok) return { ok: false, error: cfg.error };
+          const msg = cfg.error || 'Google Play Billing is not configured.';
+          showVisibleToast(msg, true);
+          return { ok: false, error: msg };
+        }
+
+        if (this.mode === 'capacitor') {
           const Purchases = getPurchasesPlugin();
-          const restored = await Purchases.restorePurchases();
-          const info = (restored && restored.customerInfo) || (await Purchases.getCustomerInfo()).customerInfo || {};
+          const restored = await withTimeout(Purchases.restorePurchases(), 15000, 'restorePurchases');
+          const info = (restored && restored.customerInfo) || {};
           const active = (info && info.entitlements && info.entitlements.active) || {};
-          const eggList = (PRODUCTS.eggs || []);
           const restoredEggs = [];
-          eggList.forEach((e) => {
+          (PRODUCTS.eggs || []).forEach((e) => {
             if (active[e.sku] || (info.allPurchasedProductIdentifiers || []).includes(e.sku)) {
               restoredEggs.push(e.id);
             }
           });
-          return {
-            ok: true,
-            demo: false,
-            source: 'capacitor',
-            vipActive: Boolean(active.vip || active.vip_dragon_club_monthly || (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')),
-            eggs: restoredEggs
-          };
-        } catch (err) {
-          return { ok: false, error: (err && err.message) || 'Restore failed.' };
+          const vipActive = Boolean(
+            active.vip ||
+            active.vip_dragon_club_monthly ||
+            (info.activeSubscriptions || []).includes('vip_dragon_club_monthly')
+          );
+          showVisibleToast(vipActive || restoredEggs.length ? 'Purchases restored from Google Play!' : 'No prior Google Play purchases found.', false);
+          return { ok: true, demo: false, source: 'capacitor', vipActive, eggs: restoredEggs };
         }
-      }
 
-      if (this.mode === 'digital_goods' && this.dgService && typeof this.dgService.listPurchases === 'function') {
-        try {
+        if (this.mode === 'digital_goods' && this.dgService && typeof this.dgService.listPurchases === 'function') {
           const purchases = await this.dgService.listPurchases();
           let vipActive = false;
           const restoredEggs = [];
@@ -269,28 +377,27 @@
             if (matchEgg) restoredEggs.push(matchEgg.id);
           }
           return { ok: true, demo: false, source: 'digital_goods', vipActive, eggs: restoredEggs };
-        } catch (err) {
-          return { ok: false, error: (err && err.message) || 'Restore failed.' };
         }
-      }
 
-      await new Promise((r) => setTimeout(r, 180));
-      return { ok: true, demo: true, source: 'demo' };
+        await new Promise((r) => setTimeout(r, 180));
+        return { ok: true, demo: true, source: 'demo' };
+      } catch (err) {
+        const msg = 'Restore failed: ' + formatRcError(err);
+        showVisibleToast(msg, true);
+        return { ok: false, error: msg };
+      }
     }
   };
 
   window.DragonBilling = realBilling;
 
-  // Keep native UI free of "(Demo)" text whenever the shop re-renders
   if (isNativeAndroid()) {
     const observer = new MutationObserver(() => stripDemoLabelsForLive());
-    if (document.body) {
-      observer.observe(document.body, { childList: true, subtree: true });
-    } else {
-      document.addEventListener('DOMContentLoaded', () => {
-        observer.observe(document.body, { childList: true, subtree: true });
-      });
-    }
+    const startObserve = () => {
+      if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.body) startObserve();
+    else document.addEventListener('DOMContentLoaded', startObserve);
   }
   document.addEventListener('DOMContentLoaded', () => {
     window.DragonBilling.detectMode();
