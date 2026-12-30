@@ -69,8 +69,8 @@ jobs:
           with open(path, "r") as f:
               text = f.read()
           text = re.sub(r'applicationId\s+"[^"]+"', 'applicationId "app.hercules.dragonbuddy856422"', text)
-          text = re.sub(r'versionCode\s+\d+', 'versionCode 28', text)
-          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.4"', text)
+          text = re.sub(r'versionCode\s+\d+', 'versionCode 29', text)
+          text = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.5"', text)
           if "com.android.billingclient:billing:" not in text:
               text = re.sub(
                   r'(dependencies\s*\{)',
